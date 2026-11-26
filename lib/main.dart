@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'cubits/auth_cubit.dart';
+import 'cubits/search_cubit.dart';
 import 'firebase_options.dart';
 import 'screens/intro_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (e) {
+    debugPrint("dotenv load error: $e");
+  }
+
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -14,6 +22,7 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase initialization skipped for local testing: $e");
   }
+
   runApp(const DevSyncApp());
 }
 
@@ -21,10 +30,12 @@ class DevSyncApp extends StatelessWidget {
   const DevSyncApp({super.key});
 
   @override
-
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => AuthCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => AuthCubit()),
+        BlocProvider(create: (_) => SearchCubit()),
+      ],
       child: MaterialApp(
         title: 'DevSync',
         debugShowCheckedModeBanner: false,

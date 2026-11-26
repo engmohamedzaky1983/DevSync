@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../cubits/search_cubit.dart';
 import '../models/developer_model.dart';
 import '../models/project_model.dart';
 import '../models/collaboration_request_model.dart';
@@ -19,8 +22,8 @@ class AiSearchResultsScreen extends StatefulWidget {
 
 class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  List<DeveloperModel> _developers = [];
-  bool _isLoading = true;
+  List<DeveloperModel> _firestoreDevelopers = [];
+  bool _isLoadingFirestore = false;
   final Set<String> _sentRequests = {};
   final int _selectedIndex = 2;
 
@@ -50,10 +53,17 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadDevelopers();
+    if (widget.project != null) {
+      // Trigger real AI + GitHub search via SearchCubit
+      context.read<SearchCubit>().searchCollaborators(widget.project!);
+    } else {
+      // Load real registered developers from Firestore if opened directly from bottom nav
+      _loadFirestoreDevelopers();
+    }
   }
 
-  Future<void> _loadDevelopers() async {
+  Future<void> _loadFirestoreDevelopers() async {
+    setState(() => _isLoadingFirestore = true);
     final currentUserId = FirebaseAuth.instance.currentUser?.uid;
     try {
       final list = await _firestoreService.getDevelopers(
@@ -62,21 +72,265 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       );
       if (mounted) {
         setState(() {
-          _developers = list;
-          _isLoading = false;
+          _firestoreDevelopers = list;
+          _isLoadingFirestore = false;
         });
       }
     } catch (e) {
       debugPrint("Error fetching developers from Firestore: $e");
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isLoadingFirestore = false);
       }
     }
   }
 
-  Future<void> _sendRequest(DeveloperModel developer) async {
+  Future<void> _launchGithubUrl(String urlString) async {
+    if (urlString.isEmpty) return;
+    final Uri uri = Uri.parse(urlString);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open $urlString: $e')),
+        );
+      }
+    }
+  }
+
+  void _showProfileDetailModal(DeveloperModel dev, {ProjectModel? activeProject}) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(ctx).padding.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: const Color(0xFFE2E8F0),
+                backgroundImage: dev.avatarUrl != null && dev.avatarUrl!.startsWith('http')
+                    ? NetworkImage(dev.avatarUrl!)
+                    : null,
+                child: dev.avatarUrl == null || !dev.avatarUrl!.startsWith('http')
+                    ? Text(
+                        dev.name.isNotEmpty ? dev.name[0] : '?',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 28,
+                          color: Color(0xFF0F172A),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                dev.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${dev.role} • ${dev.experience}',
+                style: const TextStyle(
+                  color: Color(0xFF2563EB),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              if (dev.matchScore != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    '${dev.matchScore}% Match Score',
+                    style: const TextStyle(
+                      color: Color(0xFF16A34A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAFAFC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Column(
+                      children: [
+                        Text(
+                          '${dev.projectsWorkedOn}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Projects',
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
+                    Column(
+                      children: [
+                        Text(
+                          dev.experience.isNotEmpty ? dev.experience : '4 yrs',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Experience',
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
+                    Column(
+                      children: [
+                        Text(
+                          dev.availability != null && dev.availability!.isNotEmpty
+                              ? dev.availability!
+                              : '2 mo',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Availability',
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (dev.skills.isNotEmpty) ...[
+                const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Skills & Tech Stack',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: dev.skills
+                      .map(
+                        (skill) => Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            skill,
+                            style: const TextStyle(
+                              color: Color(0xFF2563EB),
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 24),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: Color(0xFF0F172A)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.code_rounded, color: Color(0xFF0F172A)),
+                      label: const Text(
+                        'Open GitHub Profile',
+                        style: TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _launchGithubUrl(dev.githubUrl);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _sendRequest(DeveloperModel developer, {ProjectModel? activeProject}) async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
+
+    final targetProject = activeProject ?? widget.project;
 
     try {
       final request = CollaborationRequestModel(
@@ -85,10 +339,11 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
         senderName: currentUser.displayName ?? 'Developer',
         senderAvatarUrl: currentUser.photoURL,
         receiverId: developer.id,
-        projectId: widget.project?.id ?? '',
-        projectName: widget.project?.projectName ?? 'Open-Source Collaboration',
+        projectId: targetProject?.id ?? '',
+        projectName: targetProject?.projectName ?? 'Open-Source Collaboration',
         status: 'pending',
-        lastMessage: 'I would like to collaborate on ${widget.project?.projectName ?? "this project"}!',
+        lastMessage:
+            'I would like to collaborate on ${targetProject?.projectName ?? "this project"}!',
         timestamp: DateTime.now(),
       );
 
@@ -114,11 +369,386 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     }
   }
 
+  Widget _buildDeveloperList(List<DeveloperModel> developers, {ProjectModel? activeProject}) {
+    if (developers.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.search_off_rounded, size: 64, color: Colors.grey),
+              const SizedBox(height: 16),
+              const Text(
+                'No Developers Found',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                activeProject != null
+                    ? 'No GitHub developers matched "${activeProject.projectName}". Try refining your project skills or track.'
+                    : 'Create a project in the Projects tab to run a real AI GitHub search.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 14),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0066FF),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.add, color: Colors.white),
+                label: const Text('Create New Project Search', style: TextStyle(color: Colors.white)),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProjectFormScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: developers.length,
+      itemBuilder: (context, index) {
+        final dev = developers[index];
+        return _buildDeveloperCard(dev, activeProject: activeProject);
+      },
+    );
+  }
+
+  Widget _buildDeveloperCard(DeveloperModel dev, {ProjectModel? activeProject}) {
+    final isSent = _sentRequests.contains(dev.id);
+    final visibleSkills = dev.skills.take(3).toList();
+    final overflowCount = dev.skills.length > 3 ? dev.skills.length - 3 : 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(0, 0, 0, 0.02),
+            blurRadius: 10,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Profile Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: () => _showProfileDetailModal(dev, activeProject: activeProject),
+                child: CircleAvatar(
+                  radius: 26,
+                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundImage: dev.avatarUrl != null && dev.avatarUrl!.startsWith('http')
+                      ? NetworkImage(dev.avatarUrl!)
+                      : null,
+                  child: dev.avatarUrl == null || !dev.avatarUrl!.startsWith('http')
+                      ? Text(
+                          dev.name.isNotEmpty ? dev.name[0] : '?',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: Color(0xFF0F172A),
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _showProfileDetailModal(dev, activeProject: activeProject),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dev.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${dev.role} • ${dev.experience}',
+                        style: const TextStyle(
+                          color: Color(0xFF2563EB),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: Color(0xFF94A3B8),
+                          ),
+                          SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              'Remote • Open to collaboration',
+                              style: TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 12,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (dev.matchScore != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    '${dev.matchScore}% match',
+                    style: const TextStyle(
+                      color: Color(0xFF16A34A),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // 2. Skill Pills Row
+          if (dev.skills.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...visibleSkills.map(
+                  (skill) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      skill,
+                      style: const TextStyle(
+                        color: Color(0xFF2563EB),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+                if (overflowCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '+$overflowCount',
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // 3. 3-Column Stats Grid
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAFAFC),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${dev.projectsWorkedOn}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Projects',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(width: 1, height: 24, color: const Color(0xFFE2E8F0)),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        dev.experience.isNotEmpty ? dev.experience : '4 yrs',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Experience',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(width: 1, height: 24, color: const Color(0xFFE2E8F0)),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        dev.availability != null && dev.availability!.isNotEmpty
+                            ? dev.availability!
+                            : '2 mo',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Availability',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 12),
+
+          // 4. Action Links Row
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => _launchGithubUrl(dev.githubUrl),
+                child: const Row(
+                  children: [
+                    Icon(Icons.code_rounded, size: 18, color: Color(0xFF0F172A)),
+                    SizedBox(width: 6),
+                    Text(
+                      'GitHub',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              GestureDetector(
+                onTap: () => _showProfileDetailModal(dev, activeProject: activeProject),
+                child: const Row(
+                  children: [
+                    Icon(Icons.phone_outlined, size: 16, color: Color(0xFF2563EB)),
+                    SizedBox(width: 6),
+                    Text(
+                      'View Profile',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // 5. Full Width "Send Request" Button
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isSent ? const Color(0xFF94A3B8) : const Color(0xFF0066FF),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: isSent
+                  ? null
+                  : () => _sendRequest(dev, activeProject: activeProject),
+              child: Text(
+                isSent ? 'Request Sent' : 'Send Request',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Matched Developers'),
+        title: const Text('AI Matching Results'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -135,142 +765,64 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _developers.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.people_outline, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No Other Developers Registered Yet',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          widget.project != null
-                              ? 'Your project "${widget.project!.projectName}" has been created in Firestore. As other developers register in "${widget.project!.developmentTrack}", they will appear here.'
-                              : 'As developers register on DevSync, they will appear here.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.grey, fontSize: 14),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0066FF),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          icon: const Icon(Icons.message, color: Colors.white),
-                          label: const Text('Check My Messages & Requests', style: TextStyle(color: Colors.white)),
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const MessagesScreen()),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
+      body: BlocBuilder<SearchCubit, SearchState>(
+        builder: (context, state) {
+          if (state is SearchLoading) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text(
+                    'AI Agent is scanning real GitHub profiles...',
+                    style: TextStyle(fontWeight: FontWeight.w500),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _developers.length,
-                  itemBuilder: (context, index) {
-                    final dev = _developers[index];
-                    final isSent = _sentRequests.contains(dev.id);
+                ],
+              ),
+            );
+          }
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 1,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 24,
-                                  backgroundImage: dev.avatarUrl != null && dev.avatarUrl!.isNotEmpty
-                                      ? NetworkImage(dev.avatarUrl!)
-                                      : null,
-                                  child: dev.avatarUrl == null || dev.avatarUrl!.isEmpty
-                                      ? const Icon(Icons.person)
-                                      : null,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        dev.name,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                      ),
-                                      Text(
-                                        '${dev.developmentTrack} • ${dev.experience}',
-                                        style: const TextStyle(color: Colors.grey, fontSize: 12),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (dev.githubUrl.isNotEmpty)
-                                  IconButton(
-                                    icon: const Icon(Icons.code),
-                                    tooltip: dev.githubUrl,
-                                    onPressed: () {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('GitHub: ${dev.githubUrl}')),
-                                      );
-                                    },
-                                  ),
-                              ],
-                            ),
-                            if (dev.skills.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: dev.skills
-                                    .map(
-                                      (skill) => Chip(
-                                        label: Text(skill, style: const TextStyle(fontSize: 11)),
-                                        padding: EdgeInsets.zero,
-                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 44,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: isSent ? Colors.grey : const Color(0xFF0066FF),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                icon: Icon(isSent ? Icons.check : Icons.send, color: Colors.white, size: 18),
-                                label: Text(
-                                  isSent ? 'Request Sent' : 'Send Collaboration Request',
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                                onPressed: isSent ? null : () => _sendRequest(dev),
-                              ),
-                            ),
-                          ],
-                        ),
+          if (state is SearchError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                    const SizedBox(height: 12),
+                    Text(
+                      state.message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                    if (widget.project != null) ...[
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () => context
+                            .read<SearchCubit>()
+                            .searchCollaborators(widget.project!),
+                        child: const Text('Retry AI Search'),
                       ),
-                    );
-                  },
+                    ],
+                  ],
                 ),
+              ),
+            );
+          }
+
+          if (state is SearchSuccess) {
+            return _buildDeveloperList(state.developers, activeProject: state.project);
+          }
+
+          // SearchInitial state
+          if (_isLoadingFirestore) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _buildDeveloperList(_firestoreDevelopers);
+        },
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),

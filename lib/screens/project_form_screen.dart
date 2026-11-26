@@ -884,6 +884,7 @@ class GitHubLogoPainter extends CustomPainter {
   final Color color;
   const GitHubLogoPainter({this.color = const Color(0xFF0F172A)});
 
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()

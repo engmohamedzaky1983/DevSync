@@ -15,10 +15,11 @@ class MessagesScreen extends StatefulWidget {
 
 class _MessagesScreenState extends State<MessagesScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  final int _selectedIndex = 3;
+  int _selectedTabIndex = 0; // 0: Received, 1: Sent, 2: Messages
+  final int _selectedNavIndex = 3;
 
   void _onItemTapped(int index) {
-    if (index == _selectedIndex) return;
+    if (index == _selectedNavIndex) return;
 
     if (index == 0) {
       Navigator.push(
@@ -36,7 +37,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
         MaterialPageRoute(builder: (_) => const AiSearchResultsScreen()),
       );
     } else if (index == 3) {
-      // Already on Messages screen
+      // Already on Messages Screen
     }
   }
 
@@ -44,181 +45,654 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
 
-    if (currentUser == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Collaboration Requests')),
-        body: const Center(child: Text('Please log in to view your requests.')),
-        bottomNavigationBar: _buildBottomNav(),
-      );
-    }
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Messages & Requests'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
+      backgroundColor: const Color(0xFFFAFAFC),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+            _buildTabPills(),
+            Expanded(
+              child: currentUser == null
+                  ? _buildLoggedOutView()
+                  : _buildTabContent(currentUser.uid),
+            ),
+          ],
+        ),
       ),
-      body: StreamBuilder<List<CollaborationRequestModel>>(
-        stream: _firestoreService.streamIncomingRequests(currentUser.uid),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text('Error loading requests: ${snapshot.error}'),
+  Widget _buildLoggedOutView() {
+    return _buildEmptyState(
+      icon: Icons.lock_outline,
+      title: 'Please Log In',
+      subtitle: 'Log in to view your received and sent collaboration requests in real-time.',
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Messages & Requests',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+              letterSpacing: -0.3,
+            ),
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                child: const Icon(
+                  Icons.notifications_none_rounded,
+                  size: 26,
+                  color: Color(0xFF0F172A),
+                ),
               ),
-            );
-          }
-
-          final requests = snapshot.data ?? [];
-
-          if (requests.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
-                    SizedBox(height: 16),
-                    Text(
-                      'No Requests Yet',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Positioned(
+                right: 4,
+                top: 4,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEF4444),
+                    shape: BoxShape.circle,
+                  ),
+                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  child: const Text(
+                    '3',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
                     ),
-                    SizedBox(height: 8),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabPills() {
+    final tabs = ['Received', 'Sent', 'Messages'];
+
+    return Container(
+      height: 44,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: tabs.length,
+        itemBuilder: (context, index) {
+          final isSelected = _selectedTabIndex == index;
+          return Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedTabIndex = index;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Text(
+                  tabs[index],
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : const Color(0xFF475569),
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTabContent(String userId) {
+    if (_selectedTabIndex == 0) {
+      return _buildReceivedTab(userId);
+    } else if (_selectedTabIndex == 1) {
+      return _buildSentTab(userId);
+    } else {
+      return _buildMessagesTab();
+    }
+  }
+
+  Widget _buildReceivedTab(String userId) {
+    return StreamBuilder<List<CollaborationRequestModel>>(
+      stream: _firestoreService.streamIncomingRequests(userId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        final requests = snapshot.data ?? [];
+
+        if (requests.isEmpty) {
+          return _buildEmptyState(
+            icon: Icons.inbox_outlined,
+            title: 'No Incoming Requests',
+            subtitle: 'When other developers find your projects and send requests, they will appear here.',
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          itemCount: requests.length,
+          itemBuilder: (context, index) {
+            final req = requests[index];
+            return _buildReceivedRequestCard(req);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSentTab(String userId) {
+    return StreamBuilder<List<CollaborationRequestModel>>(
+      stream: _firestoreService.streamSentRequests(userId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(child: Text('Error: ${snapshot.error}'));
+        }
+
+        final sentRequests = snapshot.data ?? [];
+
+        if (sentRequests.isEmpty) {
+          return _buildEmptyState(
+            icon: Icons.send_outlined,
+            title: 'No Sent Requests Yet',
+            subtitle: 'Search developers on the AI Search tab and send collaboration requests to see them here live.',
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          itemCount: sentRequests.length,
+          itemBuilder: (context, index) {
+            final req = sentRequests[index];
+            return _buildSentRequestCard(req);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildMessagesTab() {
+    final List<Map<String, dynamic>> sampleMessages = [
+      {
+        'name': 'Rahul Mehta',
+        'message': 'Hey! I reviewed the project. Let\'s discuss...',
+        'timeAgo': '5m ago',
+        'isTeam': false,
+      },
+      {
+        'name': 'Anita Desai',
+        'message': 'Great! I\'m available this weekend.',
+        'timeAgo': '1h ago',
+        'isTeam': false,
+      },
+      {
+        'name': 'Team DevSync',
+        'message': 'New match suggestion available',
+        'timeAgo': '3h ago',
+        'isTeam': true,
+      },
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      children: [
+        const Text(
+          'Messages',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...sampleMessages.map((msg) => _buildMessageCard(msg)),
+      ],
+    );
+  }
+
+  Widget _buildReceivedRequestCard(CollaborationRequestModel req) {
+    final isPending = req.status == 'pending';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(0, 0, 0, 0.02),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: const Color(0xFFE2E8F0),
+                backgroundImage: req.senderAvatarUrl != null && req.senderAvatarUrl!.startsWith('http')
+                    ? NetworkImage(req.senderAvatarUrl!)
+                    : null,
+                child: req.senderAvatarUrl == null || !req.senderAvatarUrl!.startsWith('http')
+                    ? Text(
+                        req.senderName.isNotEmpty ? req.senderName[0] : '?',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'When developers find your projects and send collaboration requests, they will appear here in real-time.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, fontSize: 14),
+                      req.senderName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Collaboration Request',
+                      style: TextStyle(
+                        color: Color(0xFF2563EB),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      req.projectName,
+                      style: const TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
               ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: requests.length,
-            itemBuilder: (context, index) {
-              final req = requests[index];
-              final isPending = req.status == 'pending';
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundImage: req.senderAvatarUrl != null
-                                ? NetworkImage(req.senderAvatarUrl!)
-                                : null,
-                            child: req.senderAvatarUrl == null
-                                ? const Icon(Icons.person)
-                                : null,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  req.senderName,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                ),
-                                Text(
-                                  'Project: ${req.projectName}',
-                                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: req.status == 'accepted'
-                                  ? Colors.green[50]
-                                  : req.status == 'declined'
-                                      ? Colors.red[50]
-                                      : Colors.blue[50],
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              req.status.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: req.status == 'accepted'
-                                    ? Colors.green
-                                    : req.status == 'declined'
-                                        ? Colors.red
-                                        : Colors.blue,
-                              ),
-                            ),
-                          ),
-                        ],
+              Text(
+                _formatTimeAgo(req.timestamp),
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+          if (isPending) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0066FF),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      if (req.lastMessage != null && req.lastMessage!.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          req.lastMessage!,
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ],
-                      if (isPending) ...[
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  _firestoreService.updateRequestStatus(req.id, 'declined');
-                                },
-                                child: const Text('Decline', style: TextStyle(color: Colors.red)),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0066FF)),
-                                onPressed: () {
-                                  _firestoreService.updateRequestStatus(req.id, 'accepted');
-                                },
-                                child: const Text('Accept', style: TextStyle(color: Colors.white)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () {
+                      _firestoreService.updateRequestStatus(req.id, 'accepted');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Accepted request from ${req.senderName}')),
+                      );
+                    },
+                    child: const Text(
+                      'View Request',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ),
-              );
-            },
-          );
-        },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0F172A),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () {
+                      _firestoreService.updateRequestStatus(req.id, 'declined');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Declined request from ${req.senderName}')),
+                      );
+                    },
+                    child: const Text(
+                      'Decline',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: req.status == 'accepted' ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E8),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                req.status.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: req.status == 'accepted' ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
-      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+
+  Widget _buildSentRequestCard(CollaborationRequestModel req) {
+    final String statusStr = req.status.toUpperCase();
+    final Color statusColor = req.status == 'accepted'
+        ? const Color(0xFF16A34A)
+        : req.status == 'declined'
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF0284C7);
+    final Color statusBg = req.status == 'accepted'
+        ? const Color(0xFFDCFCE7)
+        : req.status == 'declined'
+            ? const Color(0xFFFEE2E2)
+            : const Color(0xFFE0F2FE);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(0, 0, 0, 0.02),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(
+              radius: 24,
+              backgroundColor: Color(0xFFE2E8F0),
+              child: Icon(Icons.send_rounded, color: Color(0xFF0066FF), size: 20),
+            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      req.projectName.isNotEmpty ? req.projectName : 'Collaboration Request',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Sent Collaboration Request',
+                      style: TextStyle(
+                        color: Color(0xFF2563EB),
+                        fontWeight: FontWeight.w500,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (req.lastMessage != null && req.lastMessage!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        req.lastMessage!,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 13,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _formatTimeAgo(req.timestamp),
+                    style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusStr,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageCard(Map<String, dynamic> msg) {
+    final String name = msg['name'] ?? '';
+    final String message = msg['message'] ?? '';
+    final String timeAgo = msg['timeAgo'] ?? '';
+    final bool isTeam = msg['isTeam'] ?? false;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(0, 0, 0, 0.02),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (isTeam)
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0066FF), Color(0xFF0044CC)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: const Icon(
+                Icons.groups,
+                color: Colors.white,
+                size: 24,
+              ),
+            )
+          else
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: const Color(0xFFE2E8F0),
+              child: Text(
+                name.isNotEmpty ? name[0] : '?',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            timeAgo,
+            style: const TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 60, color: const Color(0xFF94A3B8)),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildBottomNav() {
     return Container(
       decoration: const BoxDecoration(
+        color: Colors.white,
         border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
       ),
       child: BottomNavigationBar(
-        currentIndex: _selectedIndex,
+        currentIndex: _selectedNavIndex,
         onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
@@ -250,5 +724,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
         ],
       ),
     );
+  }
+
+  String _formatTimeAgo(DateTime dateTime) {
+    final diff = DateTime.now().difference(dateTime);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
   }
 }

@@ -76,7 +76,7 @@ class FirestoreService {
     });
   }
 
-  // 6. Stream incoming requests for the current user
+  // 6. Stream incoming (received) requests for the current user
   Stream<List<CollaborationRequestModel>> streamIncomingRequests(String userId) {
     return _db
         .collection('requests')
@@ -87,10 +87,26 @@ class FirestoreService {
             .toList());
   }
 
-  // 7. Update status of a collaboration request (e.g. accepted, declined)
+  // 7. Stream outgoing (sent) requests created by the current user
+  Stream<List<CollaborationRequestModel>> streamSentRequests(String userId) {
+    return _db
+        .collection('requests')
+        .where('senderId', isEqualTo: userId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => CollaborationRequestModel.fromMap(doc.data(), docId: doc.id))
+            .toList());
+  }
+
+  // 8. Update status of a collaboration request (e.g. accepted, declined)
   Future<void> updateRequestStatus(String requestId, String status) async {
     await _db.collection('requests').doc(requestId).update({
       'status': status,
     });
+  }
+
+  // 9. Cancel/Delete a sent request
+  Future<void> deleteRequest(String requestId) async {
+    await _db.collection('requests').doc(requestId).delete();
   }
 }
