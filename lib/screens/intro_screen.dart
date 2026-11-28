@@ -10,14 +10,59 @@ class IntroScreen extends StatefulWidget {
   State<IntroScreen> createState() => _IntroScreenState();
 }
 
-class _IntroScreenState extends State<IntroScreen> {
+class _IntroScreenState extends State<IntroScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<Offset> _logoSlideAnimation;
+  late Animation<double> _imageScaleAnimation;
+  late Animation<double> _fadeInAnimation;
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
   bool _isLogin = true;
 
   @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+
+    // Logo moves in from top
+    _logoSlideAnimation = Tween<Offset>(
+      begin: const Offset(0.0, -1.2),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack),
+    ));
+
+    // Collaboration Image appears from center scaling 0% -> 100%
+    _imageScaleAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.25, 0.85, curve: Curves.easeOutBack),
+    ));
+
+    // Text & Buttons fade in
+    _fadeInAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.4, 1.0, curve: Curves.easeIn),
+    ));
+
+    _animController.forward();
+  }
+
+  @override
   void dispose() {
+    _animController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
@@ -161,65 +206,102 @@ class _IntroScreenState extends State<IntroScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Spacer(),
-                  Image.asset("assets/images/DevSync logo.png"),
-                  const SizedBox(height: 20),
-                  const Text('DevSync', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  const Text('Secure AI Project Collaborator', style: TextStyle(fontSize: 16, color: Color(0xFF0066FF))),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Find skilled developers, collaborate on open-source projects and build together.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey, fontSize: 14),
-                  ),
-                  Image.asset("assets/images/Collaboration artwork.png"),
-                  const Spacer(),
-                  // Google Sign In Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                  // 1. Logo & Title move in from top
+                  SlideTransition(
+                    position: _logoSlideAnimation,
+                    child: Column(
+                      children: [
+                        Image.asset("assets/images/DevSync logo.png"),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'DevSync',
+                          style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
                         ),
-                        side: const BorderSide(color: Color(0xFFE0E0E0)),
-                      ),
-                      icon: isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF0066FF),
-                              ),
-                            )
-                          : Image.asset("assets/images/Google mark.png"),
-                      label: const Text(
-                        'Continue with Google',
-                        style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 15),
-                      ),
-                      onPressed: isLoading
-                          ? null
-                          : () => context.read<AuthCubit>().signInWithGoogle(),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Secure AI Project Collaborator',
+                          style: TextStyle(fontSize: 16, color: Color(0xFF0066FF)),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  // Email & Password Option
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0066FF),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      icon: const Icon(Icons.email, color: Colors.white, size: 20),
-                      label: const Text(
-                        'Sign in with Email',
-                        style: TextStyle(color: Colors.white, fontSize: 15),
-                      ),
-                      onPressed: isLoading ? null : () => _showEmailAuthDialog(context),
+                  const SizedBox(height: 16),
+                  // Description Text Fade
+                  FadeTransition(
+                    opacity: _fadeInAnimation,
+                    child: const Text(
+                      'Find skilled developers, collaborate on open-source projects and build together.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 14),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // 2. Collaboration Image appears from center from 0 to 100% size
+                  ScaleTransition(
+                    scale: _imageScaleAnimation,
+                    child: Image.asset("assets/images/Collaboration artwork.png"),
+                  ),
+                  const Spacer(),
+                  // 3. Action Buttons Fade in
+                  FadeTransition(
+                    opacity: _fadeInAnimation,
+                    child: Column(
+                      children: [
+                        // Google Sign In Button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(Radius.circular(12)),
+                              ),
+                              side: const BorderSide(color: Color(0xFFE0E0E0)),
+                            ),
+                            icon: isLoading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF0066FF),
+                                    ),
+                                  )
+                                : Image.asset("assets/images/Google mark.png"),
+                            label: const Text(
+                              'Continue with Google',
+                              style: TextStyle(
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15),
+                            ),
+                            onPressed: isLoading
+                                ? null
+                                : () => context.read<AuthCubit>().signInWithGoogle(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        // Email & Password Option
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0066FF),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.email, color: Colors.white, size: 20),
+                            label: const Text(
+                              'Sign in with Email',
+                              style: TextStyle(color: Colors.white, fontSize: 15),
+                            ),
+                            onPressed: isLoading
+                                ? null
+                                : () => _showEmailAuthDialog(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),

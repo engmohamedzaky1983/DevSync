@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:animations/animations.dart';
 import '../models/collaboration_request_model.dart';
 import '../services/firestore_service.dart';
 import 'ai_search_results_screen.dart';
@@ -15,7 +16,7 @@ class MessagesScreen extends StatefulWidget {
 
 class _MessagesScreenState extends State<MessagesScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  int _selectedTabIndex = 0; // 0: Received, 1: Sent, 2: Messages
+  int _selectedTabIndex = 0; // 0: Received, 1: Sent
   final int _selectedNavIndex = 3;
 
   void _onItemTapped(int index) {
@@ -53,9 +54,21 @@ class _MessagesScreenState extends State<MessagesScreen> {
             _buildHeader(),
             _buildTabPills(),
             Expanded(
-              child: currentUser == null
-                  ? _buildLoggedOutView()
-                  : _buildTabContent(currentUser.uid),
+              child: PageTransitionSwitcher(
+                duration: const Duration(milliseconds: 350),
+                reverse: _selectedTabIndex == 0,
+                transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
+                  return SharedAxisTransition(
+                    animation: primaryAnimation,
+                    secondaryAnimation: secondaryAnimation,
+                    transitionType: SharedAxisTransitionType.horizontal,
+                    child: child,
+                  );
+                },
+                child: currentUser == null
+                    ? _buildLoggedOutView()
+                    : _buildTabContent(currentUser.uid),
+              ),
             ),
           ],
         ),
@@ -101,21 +114,32 @@ class _MessagesScreenState extends State<MessagesScreen> {
               Positioned(
                 right: 4,
                 top: 4,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEF4444),
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                  child: const Text(
-                    '3',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                child: TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 800),
+                  curve: Curves.elasticOut,
+                  tween: Tween<double>(begin: 0.0, end: 1.0),
+                  builder: (context, scale, child) {
+                    return Transform.scale(
+                      scale: scale,
+                      child: child,
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
                     ),
-                    textAlign: TextAlign.center,
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    child: const Text(
+                      '3',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ),
@@ -127,7 +151,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _buildTabPills() {
-    final tabs = ['Received', 'Sent', 'Messages'];
+    final tabs = ['Received', 'Sent'];
 
     return Container(
       height: 44,
@@ -147,11 +171,21 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 });
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 decoration: BoxDecoration(
                   color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(24),
+                  boxShadow: isSelected
+                      ? const [
+                          BoxShadow(
+                            color: Color.fromRGBO(0, 102, 255, 0.3),
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ]
+                      : [],
                 ),
                 child: Text(
                   tabs[index],
@@ -171,16 +205,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Widget _buildTabContent(String userId) {
     if (_selectedTabIndex == 0) {
-      return _buildReceivedTab(userId);
-    } else if (_selectedTabIndex == 1) {
-      return _buildSentTab(userId);
+      return _buildReceivedTab(userId, key: const ValueKey('received_tab'));
     } else {
-      return _buildMessagesTab();
+      return _buildSentTab(userId, key: const ValueKey('sent_tab'));
     }
   }
 
-  Widget _buildReceivedTab(String userId) {
+  Widget _buildReceivedTab(String userId, {Key? key}) {
     return StreamBuilder<List<CollaborationRequestModel>>(
+      key: key,
       stream: _firestoreService.streamIncomingRequests(userId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -206,15 +239,33 @@ class _MessagesScreenState extends State<MessagesScreen> {
           itemCount: requests.length,
           itemBuilder: (context, index) {
             final req = requests[index];
-            return _buildReceivedRequestCard(req);
+            return TweenAnimationBuilder<double>(
+              duration: Duration(milliseconds: 500 + (index * 120)),
+              curve: Curves.easeOutBack,
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              builder: (context, value, child) {
+                return Transform.translate(
+                  offset: Offset(0, (1.0 - value) * 40),
+                  child: Transform.scale(
+                    scale: 0.85 + (value * 0.15),
+                    child: Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: _buildReceivedRequestCard(req),
+            );
           },
         );
       },
     );
   }
 
-  Widget _buildSentTab(String userId) {
+  Widget _buildSentTab(String userId, {Key? key}) {
     return StreamBuilder<List<CollaborationRequestModel>>(
+      key: key,
       stream: _firestoreService.streamSentRequests(userId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -240,49 +291,27 @@ class _MessagesScreenState extends State<MessagesScreen> {
           itemCount: sentRequests.length,
           itemBuilder: (context, index) {
             final req = sentRequests[index];
-            return _buildSentRequestCard(req);
+            return TweenAnimationBuilder<double>(
+              duration: Duration(milliseconds: 500 + (index * 120)),
+              curve: Curves.easeOutBack,
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              builder: (context, value, child) {
+                return Transform.translate(
+                  offset: Offset(0, (1.0 - value) * 40),
+                  child: Transform.scale(
+                    scale: 0.85 + (value * 0.15),
+                    child: Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: _buildSentRequestCard(req),
+            );
           },
         );
       },
-    );
-  }
-
-  Widget _buildMessagesTab() {
-    final List<Map<String, dynamic>> sampleMessages = [
-      {
-        'name': 'Rahul Mehta',
-        'message': 'Hey! I reviewed the project. Let\'s discuss...',
-        'timeAgo': '5m ago',
-        'isTeam': false,
-      },
-      {
-        'name': 'Anita Desai',
-        'message': 'Great! I\'m available this weekend.',
-        'timeAgo': '1h ago',
-        'isTeam': false,
-      },
-      {
-        'name': 'Team DevSync',
-        'message': 'New match suggestion available',
-        'timeAgo': '3h ago',
-        'isTeam': true,
-      },
-    ];
-
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      children: [
-        const Text(
-          'Messages',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...sampleMessages.map((msg) => _buildMessageCard(msg)),
-      ],
     );
   }
 
@@ -484,10 +513,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const CircleAvatar(
-              radius: 24,
-              backgroundColor: Color(0xFFE2E8F0),
-              child: Icon(Icons.send_rounded, color: Color(0xFF0066FF), size: 20),
-            ),
+                radius: 24,
+                backgroundColor: Color(0xFFE2E8F0),
+                child: Icon(Icons.send_rounded, color: Color(0xFF0066FF), size: 20),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -554,98 +583,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 ],
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMessageCard(Map<String, dynamic> msg) {
-    final String name = msg['name'] ?? '';
-    final String message = msg['message'] ?? '';
-    final String timeAgo = msg['timeAgo'] ?? '';
-    final bool isTeam = msg['isTeam'] ?? false;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.02),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          if (isTeam)
-            Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Color(0xFF0066FF), Color(0xFF0044CC)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: const Icon(
-                Icons.groups,
-                color: Colors.white,
-                size: 24,
-              ),
-            )
-          else
-            CircleAvatar(
-              radius: 24,
-              backgroundColor: const Color(0xFFE2E8F0),
-              child: Text(
-                name.isNotEmpty ? name[0] : '?',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  message,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            timeAgo,
-            style: const TextStyle(
-              color: Color(0xFF64748B),
-              fontSize: 13,
-            ),
           ),
         ],
       ),

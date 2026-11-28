@@ -7,6 +7,7 @@ import '../models/developer_model.dart';
 import '../models/project_model.dart';
 import '../models/collaboration_request_model.dart';
 import '../services/firestore_service.dart';
+import '../services/notification_service.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart';
 import 'project_form_screen.dart';
@@ -108,218 +109,232 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(ctx).padding.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+        return TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeOutBack,
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          builder: (context, value, child) {
+            return Transform.translate(
+              offset: Offset(0, (1.0 - value) * 50),
+              child: Transform.scale(
+                scale: 0.9 + (value * 0.1),
+                child: child,
               ),
-              const SizedBox(height: 20),
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: const Color(0xFFE2E8F0),
-                backgroundImage: dev.avatarUrl != null && dev.avatarUrl!.startsWith('http')
-                    ? NetworkImage(dev.avatarUrl!)
-                    : null,
-                child: dev.avatarUrl == null || !dev.avatarUrl!.startsWith('http')
-                    ? Text(
-                        dev.name.isNotEmpty ? dev.name[0] : '?',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 28,
-                          color: Color(0xFF0F172A),
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                dev.name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${dev.role} • ${dev.experience}',
-                style: const TextStyle(
-                  color: Color(0xFF2563EB),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              if (dev.matchScore != null) ...[
-                const SizedBox(height: 8),
+            );
+          },
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.only(
+              left: 24,
+              right: 24,
+              top: 24,
+              bottom: MediaQuery.of(ctx).padding.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    '${dev.matchScore}% Match Score',
-                    style: const TextStyle(
-                      color: Color(0xFF16A34A),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ],
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFAFAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                const SizedBox(height: 20),
+                CircleAvatar(
+                  radius: 40,
+                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundImage: dev.avatarUrl != null && dev.avatarUrl!.startsWith('http')
+                      ? NetworkImage(dev.avatarUrl!)
+                      : null,
+                  child: dev.avatarUrl == null || !dev.avatarUrl!.startsWith('http')
+                      ? Text(
+                          dev.name.isNotEmpty ? dev.name[0] : '?',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 28,
+                            color: Color(0xFF0F172A),
+                          ),
+                        )
+                      : null,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Column(
-                      children: [
-                        Text(
-                          '${dev.projectsWorkedOn}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Projects',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
-                    Column(
-                      children: [
-                        Text(
-                          dev.experience.isNotEmpty ? dev.experience : '4 yrs',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Experience',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
-                    Column(
-                      children: [
-                        Text(
-                          dev.availability != null && dev.availability!.isNotEmpty
-                              ? dev.availability!
-                              : '2 mo',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Availability',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              if (dev.skills.isNotEmpty) ...[
-                const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Skills & Tech Stack',
-                  style: TextStyle(
+                const SizedBox(height: 12),
+                Text(
+                  dev.name,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                    fontSize: 20,
                     color: Color(0xFF0F172A),
                   ),
                 ),
-              ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: dev.skills
-                      .map(
-                        (skill) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            skill,
-                            style: const TextStyle(
-                              color: Color(0xFF2563EB),
-                              fontWeight: FontWeight.w500,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+                const SizedBox(height: 4),
+                Text(
+                  '${dev.role} • ${dev.experience}',
+                  style: const TextStyle(
+                    color: Color(0xFF2563EB),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-                const SizedBox(height: 24),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: Color(0xFF0F172A)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                if (dev.matchScore != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      '${dev.matchScore}% Match Score',
+                      style: const TextStyle(
+                        color: Color(0xFF16A34A),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
                       ),
-                      icon: const Icon(Icons.code_rounded, color: Color(0xFF0F172A)),
-                      label: const Text(
-                        'Open GitHub Profile',
-                        style: TextStyle(
-                          color: Color(0xFF0F172A),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _launchGithubUrl(dev.githubUrl);
-                      },
                     ),
                   ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAFAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Column(
+                        children: [
+                          Text(
+                            '${dev.projectsWorkedOn}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Projects',
+                            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                          ),
+                        ],
+                      ),
+                      Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
+                      Column(
+                        children: [
+                          Text(
+                            dev.experience.isNotEmpty ? dev.experience : '4 yrs',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Experience',
+                            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                          ),
+                        ],
+                      ),
+                      Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
+                      Column(
+                        children: [
+                          Text(
+                            dev.availability != null && dev.availability!.isNotEmpty
+                                ? dev.availability!
+                                : '2 mo',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Availability',
+                            style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (dev.skills.isNotEmpty) ...[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Skills & Tech Stack',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: dev.skills
+                        .map(
+                          (skill) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              skill,
+                              style: const TextStyle(
+                                color: Color(0xFF2563EB),
+                                fontWeight: FontWeight.w500,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: const BorderSide(color: Color(0xFF0F172A)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.code_rounded, color: Color(0xFF0F172A)),
+                        label: const Text(
+                          'Open GitHub Profile',
+                          style: TextStyle(
+                            color: Color(0xFF0F172A),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _launchGithubUrl(dev.githubUrl);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -348,6 +363,12 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       );
 
       await _firestoreService.sendCollaborationRequest(request);
+
+      // Trigger FCM / Local Notification alert
+      await NotificationService().showLocalNotification(
+        title: 'Collaboration Request Sent! 🚀',
+        body: 'Sent request to ${developer.name} for ${targetProject?.projectName ?? "project"}.',
+      );
 
       if (mounted) {
         setState(() {
@@ -417,7 +438,24 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       itemCount: developers.length,
       itemBuilder: (context, index) {
         final dev = developers[index];
-        return _buildDeveloperCard(dev, activeProject: activeProject);
+        return TweenAnimationBuilder<double>(
+          duration: Duration(milliseconds: 500 + (index * 120)),
+          curve: Curves.easeOutBack,
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          builder: (context, value, child) {
+            return Transform.translate(
+              offset: Offset(0, (1.0 - value) * 40),
+              child: Transform.scale(
+                scale: 0.85 + (value * 0.15),
+                child: Opacity(
+                  opacity: value.clamp(0.0, 1.0),
+                  child: child,
+                ),
+              ),
+            );
+          },
+          child: _buildDeveloperCard(dev, activeProject: activeProject),
+        );
       },
     );
   }
@@ -714,15 +752,17 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
 
           const SizedBox(height: 14),
 
-          // 5. Full Width "Send Request" Button
-          SizedBox(
+          // 5. Full Width Animated "Send Request" Button with Bounce
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: isSent ? const Color(0xFF94A3B8) : const Color(0xFF0066FF),
+                backgroundColor: isSent ? const Color(0xFF10B981) : const Color(0xFF0066FF),
                 foregroundColor: Colors.white,
-                elevation: 0,
+                elevation: isSent ? 0 : 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -730,11 +770,36 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
               onPressed: isSent
                   ? null
                   : () => _sendRequest(dev, activeProject: activeProject),
-              child: Text(
-                isSent ? 'Request Sent' : 'Send Request',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.elasticOut,
+                    ),
+                    child: child,
+                  );
+                },
+                child: Row(
+                  key: ValueKey<bool>(isSent),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      isSent ? Icons.check_circle_rounded : Icons.send_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      isSent ? 'Request Sent! 🎉' : 'Send Request',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

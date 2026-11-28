@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'cubits/auth_cubit.dart';
 import 'cubits/search_cubit.dart';
 import 'firebase_options.dart';
 import 'screens/intro_screen.dart';
+import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,8 +21,16 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+
+    // Initialize Notification Service
+    await NotificationService().initialize();
+
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+      await NotificationService().saveDeviceToken(currentUser.uid);
+    }
   } catch (e) {
-    debugPrint("Firebase initialization skipped for local testing: $e");
+    debugPrint("Firebase/Notification initialization error: $e");
   }
 
   runApp(const DevSyncApp());
