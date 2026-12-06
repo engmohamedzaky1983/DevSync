@@ -51,7 +51,7 @@ class DevSyncApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           primarySwatch: Colors.blue,
-          scaffoldBackgroundColor: Colors.grey[50],
+          scaffoldBackgroundColor: const Color(0xFFF1F5F9),
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0066FF)),
         ),
         home: const IntroScreen(),

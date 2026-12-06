@@ -188,16 +188,37 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     return list.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList();
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8.0, bottom: 12.0),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF0F172A),
-        ),
+  Widget _buildCardGroup({required List<Widget> children, required String title}) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(15, 23, 42, 0.04),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
       ),
     );
   }
@@ -238,7 +259,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0066FF) : Colors.white,
+          color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFFAFAFC),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFE2E8F0),
@@ -338,10 +359,10 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isSelected ? const Color(0xFFEFF6FF) : const Color(0xFFFAFAFC),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+            color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFE2E8F0),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -352,10 +373,10 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF334155),
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? const Color(0xFF0066FF) : const Color(0xFF334155),
               ),
             ),
           ],
@@ -389,9 +410,9 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF1F5F9),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
@@ -407,402 +428,423 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Project Details
-              _buildSectionHeader('Project Details'),
-              _buildFieldLabel('Project Name', isRequired: true),
-              TextFormField(
-                controller: _nameController,
-                style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                decoration: InputDecoration(
-                  hintText: 'e.g. AI Code Review Assistant',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  fillColor: Colors.white,
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                  ),
-                ),
-                validator: (val) =>
-                    (val == null || val.trim().isEmpty) ? 'Please enter a project name' : null,
-              ),
-              const SizedBox(height: 16),
-              _buildFieldLabel('Description', isRequired: true),
-              TextFormField(
-                controller: _descriptionController,
-                maxLines: 3,
-                style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                decoration: InputDecoration(
-                  hintText: 'Describe goals, scope, and target collaborators',
-                  contentPadding: const EdgeInsets.all(16),
-                  fillColor: Colors.white,
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                  ),
-                ),
-                validator: (val) =>
-                    (val == null || val.trim().isEmpty) ? 'Please enter a description' : null,
-              ),
-              const SizedBox(height: 16),
-              _buildFieldLabel('Development Track', isRequired: true),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedTrack,
-                icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
-                style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  fillColor: Colors.white,
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                  ),
-                ),
-                items: _buildDropdownItems(
-                  [
-                    'AI/machine learning',
-                    'mobile APP',
-                    'Web',
-                    'frontend',
-                    'backend',
-                    'fullstack',
-                  ],
-                  _selectedTrack,
-                ),
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedTrack = val);
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // 2. Required Skills
-              _buildSectionHeader('Required Skills'),
-              const Text(
-                'Languages & Tools',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              // Card Group 1: Project Details
+              _buildCardGroup(
+                title: 'Project Details',
                 children: [
-                  ..._languagesAndTools.map(
-                    (item) => _buildSkillTag(
-                      item,
-                      () => setState(() => _languagesAndTools.remove(item)),
+                  _buildFieldLabel('Project Name', isRequired: true),
+                  TextFormField(
+                    controller: _nameController,
+                    style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                    decoration: InputDecoration(
+                      hintText: 'e.g. AI Code Review Assistant',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      fillColor: const Color(0xFFFAFAFC),
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                      ),
                     ),
+                    validator: (val) =>
+                        (val == null || val.trim().isEmpty) ? 'Please enter a project name' : null,
                   ),
-                  _buildAddSkillButton(
-                    () => _showAddSkillDialog('Language or Tool', _languagesAndTools),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Frameworks & Platforms',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ..._frameworksAndPlatforms.map(
-                    (item) => _buildSkillTag(
-                      item,
-                      () => setState(() => _frameworksAndPlatforms.remove(item)),
+                  const SizedBox(height: 16),
+                  _buildFieldLabel('Description', isRequired: true),
+                  TextFormField(
+                    controller: _descriptionController,
+                    maxLines: 3,
+                    style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                    decoration: InputDecoration(
+                      hintText: 'Describe goals, scope, and target collaborators',
+                      contentPadding: const EdgeInsets.all(16),
+                      fillColor: const Color(0xFFFAFAFC),
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                      ),
                     ),
+                    validator: (val) =>
+                        (val == null || val.trim().isEmpty) ? 'Please enter a description' : null,
                   ),
-                  _buildAddSkillButton(
-                    () => _showAddSkillDialog('Framework or Platform', _frameworksAndPlatforms),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // 3. Team & Timeline
-              _buildSectionHeader('Team & Timeline'),
-              const Text(
-                'Project Size',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['Small', 'Medium', 'Large'].map((size) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: _buildPillOption(
-                        size,
-                        _projectSize,
-                        (val) => setState(() => _projectSize = val),
+                  const SizedBox(height: 16),
+                  _buildFieldLabel('Development Track', isRequired: true),
+                  const SizedBox(height: 4),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedTrack,
+                    icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                    style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      fillColor: const Color(0xFFFAFAFC),
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Daily Hours',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['1-2', '3-5', '6-8', 'Flexible'].map((hours) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: _buildPillOption(
-                        hours,
-                        _dailyHours,
-                        (val) => setState(() => _dailyHours = val),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Project Duration',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['Weeks', 'Months'].map((duration) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: _buildPillOption(
-                        duration,
-                        _projectDuration,
-                        (val) => setState(() => _projectDuration = val),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Required Developers',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<int>(
-                          initialValue: _requiredDevelopers,
-                          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
-                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                          decoration: InputDecoration(
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                            prefixIcon: const Icon(Icons.people_outline,
-                                color: Color(0xFF475569), size: 20),
-                            fillColor: Colors.white,
-                            filled: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                            ),
-                          ),
-                          items: ([1, 2, 3, 4, 5].contains(_requiredDevelopers)
-                                  ? [1, 2, 3, 4, 5]
-                                  : [...[1, 2, 3, 4, 5], _requiredDevelopers])
-                              .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _requiredDevelopers = val);
-                          },
-                        ),
+                    ),
+                    items: _buildDropdownItems(
+                      [
+                        'AI/machine learning',
+                        'mobile APP',
+                        'Web',
+                        'frontend',
+                        'backend',
+                        'fullstack',
                       ],
+                      _selectedTrack,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Experience Level',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: _experienceLevel,
-                          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
-                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                          decoration: InputDecoration(
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            fillColor: Colors.white,
-                            filled: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                            ),
-                          ),
-                          items: _buildDropdownItems(
-                            ['Junior', 'Mid-level', 'Senior', 'Lead'],
-                            _experienceLevel,
-                          ),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _experienceLevel = val);
-                          },
-                        ),
-                      ],
-                    ),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedTrack = val);
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Availability',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['Part-time', 'Full-time', 'Flexible'].map((avail) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: _buildPillOption(
-                        avail,
-                        _availability,
-                        (val) => setState(() => _availability = val),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Confirmed Accounts',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildAccountChip(
-                    icon: const CustomPaint(
-                      size: Size(18, 18),
-                      painter: GitHubLogoPainter(),
-                    ),
-                    label: 'GitHub',
-                  ),
-                  _buildAccountChip(
-                    icon: const Icon(Icons.local_fire_department,
-                        color: Color(0xFFF97316), size: 18),
-                    label: 'GitLab',
-                  ),
-                  _buildAccountChip(
-                    icon: _buildLinkedInIcon(),
-                    label: 'LinkedIn',
-                  ),
-                  _buildAccountChip(
-                    icon: const Icon(Icons.crop_square_outlined,
-                        color: Color(0xFF475569), size: 18),
-                    label: 'Portfolio',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
 
-              // 4. CTA Button
+              // Card Group 2: Required Skills
+              _buildCardGroup(
+                title: 'Required Skills',
+                children: [
+                  const Text(
+                    'Languages & Tools',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ..._languagesAndTools.map(
+                        (item) => _buildSkillTag(
+                          item,
+                          () => setState(() => _languagesAndTools.remove(item)),
+                        ),
+                      ),
+                      _buildAddSkillButton(
+                        () => _showAddSkillDialog('Language or Tool', _languagesAndTools),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Frameworks & Platforms',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ..._frameworksAndPlatforms.map(
+                        (item) => _buildSkillTag(
+                          item,
+                          () => setState(() => _frameworksAndPlatforms.remove(item)),
+                        ),
+                      ),
+                      _buildAddSkillButton(
+                        () => _showAddSkillDialog('Framework or Platform', _frameworksAndPlatforms),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              // Card Group 3: Team & Timeline
+              _buildCardGroup(
+                title: 'Team & Timeline',
+                children: [
+                  const Text(
+                    'Project Size',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: ['Small', 'Medium', 'Large'].map((size) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10.0),
+                          child: _buildPillOption(
+                            size,
+                            _projectSize,
+                            (val) => setState(() => _projectSize = val),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Daily Hours',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: ['1-2', '3-5', '6-8', 'Flexible'].map((hours) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10.0),
+                          child: _buildPillOption(
+                            hours,
+                            _dailyHours,
+                            (val) => setState(() => _dailyHours = val),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Project Duration',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: ['Weeks', 'Months'].map((duration) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10.0),
+                          child: _buildPillOption(
+                            duration,
+                            _projectDuration,
+                            (val) => setState(() => _projectDuration = val),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(
+                              height: 36,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Required Developers',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<int>(
+                              initialValue: _requiredDevelopers,
+                              icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                              style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                              decoration: InputDecoration(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                prefixIcon: const Icon(Icons.people_outline,
+                                    color: Color(0xFF475569), size: 20),
+                                fillColor: const Color(0xFFFAFAFC),
+                                filled: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                                ),
+                              ),
+                              items: ([1, 2, 3, 4, 5].contains(_requiredDevelopers)
+                                      ? [1, 2, 3, 4, 5]
+                                      : [...[1, 2, 3, 4, 5], _requiredDevelopers])
+                                  .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) setState(() => _requiredDevelopers = val);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(
+                              height: 36,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Experience Level',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              initialValue: _experienceLevel,
+                              icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                              style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                              decoration: InputDecoration(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                fillColor: const Color(0xFFFAFAFC),
+                                filled: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                                ),
+                              ),
+                              items: _buildDropdownItems(
+                                ['Junior', 'Mid-level', 'Senior', 'Lead'],
+                                _experienceLevel,
+                              ),
+                              onChanged: (val) {
+                                if (val != null) setState(() => _experienceLevel = val);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Availability',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: ['Part-time', 'Full-time', 'Flexible'].map((avail) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10.0),
+                          child: _buildPillOption(
+                            avail,
+                            _availability,
+                            (val) => setState(() => _availability = val),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Card Group 4: Confirmed Accounts
+              _buildCardGroup(
+                title: 'Confirmed Accounts',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildAccountChip(
+                        icon: const CustomPaint(
+                          size: Size(18, 18),
+                          painter: GitHubLogoPainter(),
+                        ),
+                        label: 'GitHub',
+                      ),
+                      _buildAccountChip(
+                        icon: const Icon(Icons.local_fire_department,
+                            color: Color(0xFFF97316), size: 18),
+                        label: 'GitLab',
+                      ),
+                      _buildAccountChip(
+                        icon: _buildLinkedInIcon(),
+                        label: 'LinkedIn',
+                      ),
+                      _buildAccountChip(
+                        icon: const Icon(Icons.crop_square_outlined,
+                            color: Color(0xFF475569), size: 18),
+                        label: 'Portfolio',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // CTA Action Button
               SizedBox(
                 width: double.infinity,
                 height: 52,
@@ -834,13 +876,14 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                   onPressed: _isSubmitting ? null : _submitProject,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
             ],
           ),
         ),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
+          color: Colors.white,
           border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
         ),
         child: BottomNavigationBar(
@@ -883,7 +926,6 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 class GitHubLogoPainter extends CustomPainter {
   final Color color;
   const GitHubLogoPainter({this.color = const Color(0xFF0F172A)});
-
 
   @override
   void paint(Canvas canvas, Size size) {

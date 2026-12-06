@@ -246,6 +246,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return list.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList();
   }
 
+  Widget _buildCardGroup({required List<Widget> children, String? title}) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(15, 23, 42, 0.04),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null) ...[
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          ...children,
+        ],
+      ),
+    );
+  }
+
   Widget _buildLinkedInIcon() {
     return Container(
       width: 20,
@@ -273,9 +310,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF1F5F9),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A)),
@@ -309,491 +346,468 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Header Profile Row
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    // Card 1: User Profile Header
+                    _buildCardGroup(
                       children: [
-                        // Avatar with Camera Icon Overlay
-                        Stack(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            CircleAvatar(
-                              radius: 42,
-                              backgroundColor: const Color(0xFFE2E8F0),
-                              backgroundImage: user?.photoURL != null
-                                  ? NetworkImage(user!.photoURL!)
-                                  : null,
-                              child: user?.photoURL == null
-                                  ? const Icon(Icons.person, size: 48, color: Color(0xFF64748B))
-                                  : null,
+                            Stack(
+                              children: [
+                                CircleAvatar(
+                                  radius: 40,
+                                  backgroundColor: const Color(0xFFE2E8F0),
+                                  backgroundImage: user?.photoURL != null
+                                      ? NetworkImage(user!.photoURL!)
+                                      : null,
+                                  child: user?.photoURL == null
+                                      ? const Icon(Icons.person, size: 44, color: Color(0xFF64748B))
+                                      : null,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F172A),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 2),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            Positioned(
-                              bottom: 0,
-                              right: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F172A),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2),
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt_outlined,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _nameController.text.isNotEmpty
+                                        ? _nameController.text
+                                        : 'Alex Johnson',
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _emailController.text.isNotEmpty
+                                        ? _emailController.text
+                                        : 'alex.johnson@example.com',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_outline,
+                                          size: 14,
+                                          color: Color(0xFF16A34A),
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Verified',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF16A34A),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(width: 16),
-                        // Name, Email, Verified Badge
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _nameController.text.isNotEmpty
-                                    ? _nameController.text
-                                    : 'Alex Johnson',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
-                                ),
+                      ],
+                    ),
+
+                    // Card 2: Development Track & Experience
+                    _buildCardGroup(
+                      title: 'Experience & Specialization',
+                      children: [
+                        const Text(
+                          'Development Track',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedTrack,
+                          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                          ),
+                          items: _buildDropdownItems(
+                            ['Full Stack', 'Mobile', 'AI / ML', 'Backend', 'Frontend'],
+                            _selectedTrack,
+                          ),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedTrack = val);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Experience',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: _experience,
+                                    icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                                    style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                                    decoration: InputDecoration(
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                      fillColor: const Color(0xFFFAFAFC),
+                                      filled: true,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                                      ),
+                                    ),
+                                    items: _buildDropdownItems(
+                                      ['1-2 years', '3+ years', '5+ years', '10+ years'],
+                                      _experience,
+                                    ),
+                                    onChanged: (val) {
+                                      if (val != null) setState(() => _experience = val);
+                                    },
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _emailController.text.isNotEmpty
-                                    ? _emailController.text
-                                    : 'alex.johnson@example.com',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Color(0xFF475569),
-                                ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Projects Worked On',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: _projectsWorkedOn,
+                                    icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                                    style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                                    decoration: InputDecoration(
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                      fillColor: const Color(0xFFFAFAFC),
+                                      filled: true,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                                      ),
+                                    ),
+                                    items: _buildDropdownItems(
+                                      ['1-3', '4-7', '8-11', '12+', '15+'],
+                                      _projectsWorkedOn,
+                                    ),
+                                    onChanged: (val) {
+                                      if (val != null) setState(() => _projectsWorkedOn = val);
+                                    },
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+
+                    // Card 3: Skills
+                    _buildCardGroup(
+                      title: 'Skills & Tech Stack',
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ..._skills.map(
+                              (skill) => Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(16),
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(
-                                      Icons.check_circle_outline,
-                                      size: 14,
-                                      color: Color(0xFF16A34A),
-                                    ),
-                                    SizedBox(width: 4),
                                     Text(
-                                      'Verified',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF16A34A),
+                                      skill,
+                                      style: const TextStyle(
+                                        color: Color(0xFF0066FF),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    InkWell(
+                                      onTap: () => setState(() => _skills.remove(skill)),
+                                      child: const Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color: Color(0xFF0066FF),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // 2. Development Track Dropdown
-                    const Text(
-                      'Development Track',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedTrack,
-                      icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
-                      style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                      decoration: InputDecoration(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                        ),
-                      ),
-                      items: _buildDropdownItems(
-                        ['Full Stack', 'Mobile', 'AI / ML', 'Backend', 'Frontend'],
-                        _selectedTrack,
-                      ),
-                      onChanged: (val) {
-                        if (val != null) setState(() => _selectedTrack = val);
-                      },
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 3. Experience & Projects Worked On Row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Experience',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<String>(
-                                initialValue: _experience,
-                                icon: const Icon(Icons.keyboard_arrow_down,
-                                    color: Color(0xFF0066FF)),
-                                style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                                decoration: InputDecoration(
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                  fillColor: Colors.white,
-                                  filled: true,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                                  ),
-                                ),
-                                items: _buildDropdownItems(
-                                  ['1-2 years', '3+ years', '5+ years', '10+ years'],
-                                  _experience,
-                                ),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _experience = val);
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Projects Worked On',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              DropdownButtonFormField<String>(
-                                initialValue: _projectsWorkedOn,
-                                icon: const Icon(Icons.keyboard_arrow_down,
-                                    color: Color(0xFF0066FF)),
-                                style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                                decoration: InputDecoration(
-                                  contentPadding:
-                                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                  fillColor: Colors.white,
-                                  filled: true,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                                  ),
-                                ),
-                                items: _buildDropdownItems(
-                                  ['1-3', '4-7', '8-11', '12+', '15+'],
-                                  _projectsWorkedOn,
-                                ),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _projectsWorkedOn = val);
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // 4. Skills Area
-                    const Text(
-                      'Skills',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ..._skills.map(
-                          (skill) => Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                            ),
+                            InkWell(
+                              onTap: _showAddSkillDialog,
                               borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  skill,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0066FF),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: const Color(0xFFBFDBFE)),
                                 ),
-                                const SizedBox(width: 6),
-                                InkWell(
-                                  onTap: () => setState(() => _skills.remove(skill)),
-                                  child: const Icon(
-                                    Icons.close,
-                                    size: 16,
-                                    color: Color(0xFF0066FF),
-                                  ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.add, size: 16, color: Color(0xFF0066FF)),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Add Skill',
+                                      style: TextStyle(
+                                        color: Color(0xFF0066FF),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                        InkWell(
-                          onTap: _showAddSkillDialog,
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ],
+                    ),
+
+                    // Card 4: GitHub Profile
+                    _buildCardGroup(
+                      title: 'GitHub Profile',
+                      children: [
+                        TextFormField(
+                          controller: _githubController,
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            prefixIcon: const Padding(
+                              padding: EdgeInsets.all(12.0),
+                              child: CustomPaint(
+                                size: Size(22, 22),
+                                painter: GitHubLogoPainter(),
+                              ),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.add, size: 16, color: Color(0xFF0066FF)),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Add Skill',
-                                  style: TextStyle(
-                                    color: Color(0xFF0066FF),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
+                            suffixIcon: Container(
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDCFCE7),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline,
+                                    size: 14,
+                                    color: Color(0xFF16A34A),
                                   ),
-                                ),
-                              ],
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Connected',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF16A34A),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                            hintText: 'e.g. github.com/username',
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
 
-                    // 5. GitHub Profile Section (Editable Text Input)
-                    const Text(
-                      'GitHub Profile',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _githubController,
-                      style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                      decoration: InputDecoration(
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        prefixIcon: const Padding(
-                          padding: EdgeInsets.all(12.0),
-                          child: CustomPaint(
-                            size: Size(22, 22),
-                            painter: GitHubLogoPainter(),
+                    // Card 5: Other Links
+                    _buildCardGroup(
+                      title: 'Portfolio & Social Links',
+                      children: [
+                        TextFormField(
+                          controller: _portfolioController,
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            labelText: 'Portfolio',
+                            prefixIcon: const Icon(Icons.web_asset_outlined, color: Color(0xFF475569)),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                            hintText: 'https://alex.dev',
                           ),
                         ),
-                        suffixIcon: Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(16),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _linkedinController,
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            labelText: 'LinkedIn',
+                            prefixIcon: Padding(
+                              padding: const EdgeInsets.all(12.0),
+                              child: _buildLinkedInIcon(),
+                            ),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                            hintText: 'linkedin.com/in/username',
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.check_circle_outline,
-                                size: 14,
-                                color: Color(0xFF16A34A),
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Connected',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF16A34A),
-                                ),
-                              ),
-                            ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _websiteController,
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            labelText: 'Website',
+                            prefixIcon: const Icon(Icons.language_outlined, color: Color(0xFF475569)),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                            hintText: 'https://alex.dev',
                           ),
                         ),
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                        ),
-                        hintText: 'e.g. github.com/username',
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 24),
 
-                    // 6. Other Links Section (Clear Text Boxes)
-                    const Text(
-                      'Other Links',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                    // Portfolio Text Input
-                    TextFormField(
-                      controller: _portfolioController,
-                      style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                      decoration: InputDecoration(
-                        labelText: 'Portfolio',
-                        prefixIcon: const Icon(Icons.web_asset_outlined,
-                            color: Color(0xFF475569)),
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                        ),
-                        hintText: 'https://alex.dev',
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // LinkedIn Text Input
-                    TextFormField(
-                      controller: _linkedinController,
-                      style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                      decoration: InputDecoration(
-                        labelText: 'LinkedIn',
-                        prefixIcon: Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: _buildLinkedInIcon(),
-                        ),
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                        ),
-                        hintText: 'linkedin.com/in/username',
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Website Text Input
-                    TextFormField(
-                      controller: _websiteController,
-                      style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
-                      decoration: InputDecoration(
-                        labelText: 'Website',
-                        prefixIcon: const Icon(Icons.check_circle_outline,
-                            color: Color(0xFF475569)),
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF0066FF)),
-                        ),
-                        hintText: 'https://alex.dev',
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-
-                    // 7. Save Profile Button
+                    // Save Profile Button
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -825,13 +839,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                   ],
                 ),
               ),
             ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
+          color: Colors.white,
           border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
         ),
         child: BottomNavigationBar(

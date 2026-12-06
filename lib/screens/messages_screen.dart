@@ -47,7 +47,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final currentUser = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFC),
+      backgroundColor: const Color(0xFFF1F5F9),
       body: SafeArea(
         child: Column(
           children: [
@@ -57,11 +57,18 @@ class _MessagesScreenState extends State<MessagesScreen> {
               child: PageTransitionSwitcher(
                 duration: const Duration(milliseconds: 350),
                 reverse: _selectedTabIndex == 0,
+                layoutBuilder: (List<Widget> entries) {
+                  return Stack(
+                    alignment: Alignment.topCenter,
+                    children: entries,
+                  );
+                },
                 transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
                   return SharedAxisTransition(
                     animation: primaryAnimation,
                     secondaryAnimation: secondaryAnimation,
                     transitionType: SharedAxisTransitionType.horizontal,
+                    fillColor: const Color(0xFFF1F5F9),
                     child: child,
                   );
                 },
@@ -175,7 +182,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFF1F5F9),
+                  color: isSelected ? const Color(0xFF0066FF) : const Color(0xFFE2E8F0),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: isSelected
                       ? const [
@@ -324,12 +331,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
         boxShadow: const [
           BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.02),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+            color: Color.fromRGBO(15, 23, 42, 0.05),
+            blurRadius: 10,
+            offset: Offset(0, 3),
           ),
         ],
       ),
@@ -497,12 +504,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
         boxShadow: const [
           BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.02),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+            color: Color.fromRGBO(15, 23, 42, 0.05),
+            blurRadius: 10,
+            offset: Offset(0, 3),
           ),
         ],
       ),

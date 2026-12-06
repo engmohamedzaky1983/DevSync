@@ -471,12 +471,12 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
         boxShadow: const [
           BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.02),
-            blurRadius: 10,
-            offset: Offset(0, 2),
+            color: Color.fromRGBO(15, 23, 42, 0.05),
+            blurRadius: 12,
+            offset: Offset(0, 3),
           ),
         ],
       ),
@@ -812,6 +812,7 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
         title: const Text('AI Matching Results'),
         backgroundColor: Colors.white,
