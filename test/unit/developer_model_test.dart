@@ -17,6 +17,7 @@ void main() {
       'matchScore': 92,
       'availability': 'Part-time',
       'isVerified': true,
+      'country': 'Egypt',
     };
 
     test('fromMap parses JSON correctly into DeveloperModel', () {
@@ -35,6 +36,7 @@ void main() {
       expect(model.matchScore, 92);
       expect(model.availability, 'Part-time');
       expect(model.isVerified, isTrue);
+      expect(model.country, 'Egypt');
     });
 
     test('toMap serializes DeveloperModel correctly', () {
@@ -46,6 +48,7 @@ void main() {
       expect(json['email'], 'rahul@devsync.io');
       expect(json['skills'], ['Flutter', 'Node.js', 'TypeScript']);
       expect(json['isVerified'], isTrue);
+      expect(json['country'], 'Egypt');
     });
 
     test('fromMap uses defaults when optional fields are null', () {

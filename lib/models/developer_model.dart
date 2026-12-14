@@ -17,6 +17,7 @@ class DeveloperModel extends Equatable {
   final String? availability;
   final String? fcmToken;
   final bool isVerified;
+  final String? country;
 
   const DeveloperModel({
     required this.id,
@@ -35,6 +36,7 @@ class DeveloperModel extends Equatable {
     this.availability,
     this.fcmToken,
     this.isVerified = false,
+    this.country = 'Egypt',
   });
 
   // Parse from Firestore document or AI Search JSON response
@@ -56,6 +58,7 @@ class DeveloperModel extends Equatable {
       availability: map['availability'],
       fcmToken: map['fcmToken'],
       isVerified: map['isVerified'] ?? false,
+      country: map['country'] ?? 'Egypt',
     );
   }
 
@@ -77,6 +80,7 @@ class DeveloperModel extends Equatable {
       'availability': availability,
       'fcmToken': fcmToken,
       'isVerified': isVerified,
+      'country': country,
     };
   }
 
@@ -92,5 +96,6 @@ class DeveloperModel extends Equatable {
     githubUrl,
     skills,
     matchScore,
+    country,
   ];
 }

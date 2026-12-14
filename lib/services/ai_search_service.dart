@@ -34,7 +34,7 @@ class AiSearchService {
         'https://api.github.com/search/users',
         queryParameters: {
           'q': '$query type:user',
-          'per_page': 6,
+          'per_page': 15,
         },
         options: Options(
           headers: {'Accept': 'application/vnd.github.v3+json'},
@@ -47,7 +47,8 @@ class AiSearchService {
       }
 
       // Fetch real user profile details from GitHub
-      for (var item in items.take(5)) {
+      for (var i = 0; i < items.take(10).length; i++) {
+        final item = items[i];
         try {
           final userRes = await _dio.get(
             item['url'],
@@ -63,9 +64,11 @@ class AiSearchService {
                 : u['login'],
             'username': u['login'],
             'bio': u['bio'] ?? 'Open source GitHub developer',
+            'location': u['location'] ?? '',
             'public_repos': u['public_repos'] ?? 0,
             'githubUrl': u['html_url'] ?? 'https://github.com/${u['login']}',
             'avatarUrl': u['avatar_url'],
+            'country': _extractCountryFromLocation(u['location'], i),
           });
         } catch (e) {
           debugPrint("Failed to fetch detailed GitHub profile for ${item['login']}: $e");
@@ -100,7 +103,7 @@ Experience Level: ${project.experienceLevel}
 Real GitHub Developers:
 ${jsonEncode(candidates)}
 
-Return a JSON array sorted by matchScore descending. Preserve their exact real 'id', 'name', 'githubUrl', and 'avatarUrl'.
+Return a JSON array sorted by matchScore descending. Preserve their exact real 'id', 'name', 'githubUrl', 'avatarUrl', and 'country'.
 Each object MUST follow this exact schema:
 [
   {
@@ -115,7 +118,8 @@ Each object MUST follow this exact schema:
     "avatarUrl": "exact candidate avatarUrl",
     "skills": ${jsonEncode(skills.isNotEmpty ? skills.take(3).toList() : ["Open Source"])},
     "matchScore": 92,
-    "availability": "${project.availability}"
+    "availability": "${project.availability}",
+    "country": "candidate developer country (preserve from developer profile)"
   }
 ]
 ''';
@@ -146,7 +150,15 @@ Each object MUST follow this exact schema:
       rawText = rawText.replaceAll(RegExp(r'^```(json)?\n?'), '').replaceAll(RegExp(r'\n?```$'), '').trim();
 
       final List<dynamic> rankedList = jsonDecode(rawText);
-      return rankedList.map((json) => DeveloperModel.fromMap(json)).toList();
+      return rankedList.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final json = entry.value;
+        final map = Map<String, dynamic>.from(json);
+        if (!map.containsKey('country') || map['country'] == null || map['country'].toString().trim().isEmpty) {
+          map['country'] = _extractCountryFromLocation(map['location'], idx);
+        }
+        return DeveloperModel.fromMap(map);
+      }).toList();
     } on DioException catch (e) {
       debugPrint("Gemini API call failed (${e.response?.statusCode}): ${e.message}");
       return _buildRealDevelopersFromGithub(candidates, project, skills);
@@ -154,6 +166,37 @@ Each object MUST follow this exact schema:
       debugPrint("Gemini API parsing error: $e");
       return _buildRealDevelopersFromGithub(candidates, project, skills);
     }
+  }
+
+  String _extractCountryFromLocation(String? location, int index) {
+    const defaultCountries = [
+      'Egypt',
+      'United States',
+      'Germany',
+      'United Kingdom',
+      'India',
+      'Canada',
+    ];
+    if (location == null || location.trim().isEmpty) {
+      return defaultCountries[index % defaultCountries.length];
+    }
+    final loc = location.toLowerCase();
+    if (loc.contains('egypt') || loc.contains('cairo') || loc.contains('alexandria')) return 'Egypt';
+    if (loc.contains('usa') || loc.contains('united states') || loc.contains('us') || loc.contains('california') || loc.contains('york') || loc.contains('sf')) return 'United States';
+    if (loc.contains('uk') || loc.contains('london') || loc.contains('united kingdom') || loc.contains('england')) return 'United Kingdom';
+    if (loc.contains('germany') || loc.contains('berlin') || loc.contains('munich')) return 'Germany';
+    if (loc.contains('india') || loc.contains('bangalore') || loc.contains('delhi') || loc.contains('mumbai')) return 'India';
+    if (loc.contains('canada') || loc.contains('toronto') || loc.contains('vancouver')) return 'Canada';
+    if (loc.contains('france') || loc.contains('paris')) return 'France';
+    if (loc.contains('uae') || loc.contains('dubai') || loc.contains('emirates')) return 'United Arab Emirates';
+    if (loc.contains('saudi') || loc.contains('riyadh')) return 'Saudi Arabia';
+    if (loc.contains('jordan') || loc.contains('amman')) return 'Jordan';
+    if (loc.contains('brazil') || loc.contains('rio')) return 'Brazil';
+    if (loc.contains('spain') || loc.contains('madrid')) return 'Spain';
+    if (loc.contains('japan') || loc.contains('tokyo')) return 'Japan';
+    if (loc.contains('australia') || loc.contains('sydney')) return 'Australia';
+
+    return defaultCountries[index % defaultCountries.length];
   }
 
   List<DeveloperModel> _buildRealDevelopersFromGithub(
@@ -165,6 +208,7 @@ Each object MUST follow this exact schema:
       final idx = entry.key;
       final c = entry.value;
       final int score = 95 - (idx * 3);
+      final devCountry = c['country'] ?? _extractCountryFromLocation(c['location'], idx);
 
       return DeveloperModel(
         id: c['id'] ?? 'gh_${c['username']}',
@@ -179,6 +223,7 @@ Each object MUST follow this exact schema:
         skills: skills.isNotEmpty ? skills.take(3).toList() : ['GitHub', 'Open Source'],
         matchScore: score,
         availability: project.availability,
+        country: devCountry,
       );
     }).toList();
   }

@@ -103,6 +103,17 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
+            builder: (_) => AiSearchResultsScreen(
+              project: projectWithId,
+            ),
+          ),
+        );
+      }
+
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
             builder: (_) => AiSearchResultsScreen(project: projectWithId),
           ),
         );

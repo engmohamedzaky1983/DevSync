@@ -32,6 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _selectedTrack = 'Full Stack';
   String _experience = '3+ years';
   String _projectsWorkedOn = '12+';
+  String _selectedCountry = 'Egypt';
   bool _isLoading = true;
   bool _isSaving = false;
   final int _selectedIndex = 0;
@@ -91,6 +92,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
         if (profile.experience.isNotEmpty) {
           _experience = profile.experience;
+        }
+        if (profile.country != null && profile.country!.isNotEmpty) {
+          _selectedCountry = profile.country!;
         }
         if (profile.skills.isNotEmpty) {
           _skills = List<String>.from(profile.skills);
@@ -153,6 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         avatarUrl: user.photoURL,
         skills: List<String>.from(_skills),
         isVerified: true,
+        country: _selectedCountry,
       );
 
       await _firestoreService.saveDeveloperProfile(updatedProfile);
@@ -414,33 +419,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       color: Color(0xFF475569),
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFDCFCE7),
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.check_circle_outline,
-                                          size: 14,
-                                          color: Color(0xFF16A34A),
-                                        ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Verified',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF16A34A),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
@@ -489,6 +467,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           onChanged: (val) {
                             if (val != null) setState(() => _selectedTrack = val);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Country',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedCountry,
+                          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF)),
+                          style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            prefixIcon: const Icon(Icons.public, color: Color(0xFF475569)),
+                            fillColor: const Color(0xFFFAFAFC),
+                            filled: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF0066FF)),
+                            ),
+                          ),
+                          items: _buildDropdownItems(
+                            [
+                              'Egypt',
+                              'United States',
+                              'United Kingdom',
+                              'Canada',
+                              'Germany',
+                              'France',
+                              'India',
+                              'Saudi Arabia',
+                              'United Arab Emirates',
+                              'Jordan',
+                              'Australia',
+                              'Brazil',
+                              'Spain',
+                              'Italy',
+                              'Japan',
+                              'Other',
+                            ],
+                            _selectedCountry,
+                          ),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedCountry = val);
                           },
                         ),
                         const SizedBox(height: 16),
@@ -545,7 +580,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
-                                    'Projects Worked On',
+                                    'Projects Done',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -675,33 +710,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: CustomPaint(
                                 size: Size(22, 22),
                                 painter: GitHubLogoPainter(),
-                              ),
-                            ),
-                            suffixIcon: Container(
-                              margin: const EdgeInsets.only(right: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_circle_outline,
-                                    size: 14,
-                                    color: Color(0xFF16A34A),
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Connected',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF16A34A),
-                                    ),
-                                  ),
-                                ],
                               ),
                             ),
                             fillColor: const Color(0xFFFAFAFC),

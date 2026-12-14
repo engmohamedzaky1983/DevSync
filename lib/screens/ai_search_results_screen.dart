@@ -14,8 +14,9 @@ import 'project_form_screen.dart';
 
 class AiSearchResultsScreen extends StatefulWidget {
   final ProjectModel? project;
+  final String? targetCountry;
 
-  const AiSearchResultsScreen({super.key, this.project});
+  const AiSearchResultsScreen({super.key, this.project, this.targetCountry});
 
   @override
   State<AiSearchResultsScreen> createState() => _AiSearchResultsScreenState();
@@ -27,6 +28,7 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   bool _isLoadingFirestore = false;
   final Set<String> _sentRequests = {};
   final int _selectedIndex = 2;
+  String _selectedCountryFilter = 'All';
 
   void _onItemTapped(int index) {
     if (index == _selectedIndex) return;
@@ -54,6 +56,9 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.targetCountry != null && widget.targetCountry!.isNotEmpty) {
+      _selectedCountryFilter = widget.targetCountry!;
+    }
     if (widget.project != null) {
       // Trigger real AI + GitHub search via SearchCubit
       context.read<SearchCubit>().searchCollaborators(widget.project!);
@@ -173,7 +178,7 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${dev.role} • ${dev.experience}',
+                  '${dev.role} • ${dev.experience}${dev.country != null && dev.country!.isNotEmpty ? ' • ${dev.country}' : ''}',
                   style: const TextStyle(
                     color: Color(0xFF2563EB),
                     fontSize: 14,
@@ -390,73 +395,177 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     }
   }
 
-  Widget _buildDeveloperList(List<DeveloperModel> developers, {ProjectModel? activeProject}) {
-    if (developers.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.search_off_rounded, size: 64, color: Colors.grey),
-              const SizedBox(height: 16),
-              const Text(
-                'No Developers Found',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                activeProject != null
-                    ? 'No GitHub developers matched "${activeProject.projectName}". Try refining your project skills or track.'
-                    : 'Create a project in the Projects tab to run a real AI GitHub search.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0066FF),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.add, color: Colors.white),
-                label: const Text('Create New Project Search', style: TextStyle(color: Colors.white)),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ProjectFormScreen()),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+  Widget _buildFilterHeader() {
+    const countries = [
+      'All',
+      'Egypt',
+      'United States',
+      'United Kingdom',
+      'Canada',
+      'Germany',
+      'France',
+      'India',
+      'Saudi Arabia',
+      'United Arab Emirates',
+      'Jordan',
+      'Australia',
+      'Brazil',
+      'Spain',
+      'Italy',
+      'Japan',
+      'Other',
+    ];
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: developers.length,
-      itemBuilder: (context, index) {
-        final dev = developers[index];
-        return TweenAnimationBuilder<double>(
-          duration: Duration(milliseconds: 500 + (index * 120)),
-          curve: Curves.easeOutBack,
-          tween: Tween<double>(begin: 0.0, end: 1.0),
-          builder: (context, value, child) {
-            return Transform.translate(
-              offset: Offset(0, (1.0 - value) * 40),
-              child: Transform.scale(
-                scale: 0.85 + (value * 0.15),
-                child: Opacity(
-                  opacity: value.clamp(0.0, 1.0),
-                  child: child,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.filter_alt_outlined, color: Color(0xFF0066FF), size: 20),
+          const SizedBox(width: 8),
+          const Text(
+            'Country:',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedCountryFilter,
+                  icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF0066FF), size: 20),
+                  isExpanded: true,
+                  style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A), fontWeight: FontWeight.w600),
+                  items: countries.map((c) {
+                    return DropdownMenuItem<String>(
+                      value: c,
+                      child: Text(c == 'All' ? 'All Countries 🌐' : c),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _selectedCountryFilter = val);
+                    }
+                  },
                 ),
               ),
-            );
-          },
-          child: _buildDeveloperCard(dev, activeProject: activeProject),
-        );
-      },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDeveloperList(List<DeveloperModel> developers, {ProjectModel? activeProject}) {
+    final filteredDevelopers = _selectedCountryFilter == 'All'
+        ? developers
+        : developers.where((d) {
+            final devCountry = (d.country != null && d.country!.isNotEmpty) ? d.country! : 'Egypt';
+            return devCountry.toLowerCase() == _selectedCountryFilter.toLowerCase();
+          }).toList();
+
+    return Column(
+      children: [
+        _buildFilterHeader(),
+        Expanded(
+          child: filteredDevelopers.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.search_off_rounded, size: 64, color: Colors.grey),
+                        const SizedBox(height: 16),
+                        Text(
+                          _selectedCountryFilter == 'All'
+                              ? 'No Developers Found'
+                              : 'No Developers Found in "$_selectedCountryFilter"',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _selectedCountryFilter == 'All'
+                              ? (activeProject != null
+                                  ? 'No GitHub developers matched "${activeProject.projectName}". Try refining your project skills or track.'
+                                  : 'Create a project in the Projects tab to run a real AI GitHub search.')
+                              : 'Try selecting a different country filter or resetting to All Countries.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0066FF),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: Icon(
+                            _selectedCountryFilter == 'All' ? Icons.add : Icons.refresh,
+                            color: Colors.white,
+                          ),
+                          label: Text(
+                            _selectedCountryFilter == 'All'
+                                ? 'Create New Project Search'
+                                : 'Show All Countries',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          onPressed: () {
+                            if (_selectedCountryFilter != 'All') {
+                              setState(() => _selectedCountryFilter = 'All');
+                            } else {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const ProjectFormScreen()),
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: filteredDevelopers.length,
+                  itemBuilder: (context, index) {
+                    final dev = filteredDevelopers[index];
+                    return TweenAnimationBuilder<double>(
+                      duration: Duration(milliseconds: 500 + (index * 120)),
+                      curve: Curves.easeOutBack,
+                      tween: Tween<double>(begin: 0.0, end: 1.0),
+                      builder: (context, value, child) {
+                        return Transform.translate(
+                          offset: Offset(0, (1.0 - value) * 40),
+                          child: Transform.scale(
+                            scale: 0.85 + (value * 0.15),
+                            child: Opacity(
+                              opacity: value.clamp(0.0, 1.0),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: _buildDeveloperCard(dev, activeProject: activeProject),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -464,6 +573,8 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     final isSent = _sentRequests.contains(dev.id);
     final visibleSkills = dev.skills.take(3).toList();
     final overflowCount = dev.skills.length > 3 ? dev.skills.length - 3 : 0;
+    final String countryText =
+        (dev.country != null && dev.country!.isNotEmpty) ? dev.country! : 'Egypt';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -532,20 +643,21 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      const Row(
+                      Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.location_on_outlined,
                             size: 14,
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xFF0066FF),
                           ),
-                          SizedBox(width: 3),
+                          const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              'Remote • Open to collaboration',
-                              style: TextStyle(
-                                color: Color(0xFF64748B),
+                              '$countryText • Remote',
+                              style: const TextStyle(
+                                color: Color(0xFF475569),
                                 fontSize: 12,
+                                fontWeight: FontWeight.w500,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
