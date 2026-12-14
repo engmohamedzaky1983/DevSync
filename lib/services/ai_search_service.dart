@@ -66,12 +66,14 @@ class AiSearchService {
             ),
           );
           final u = userRes.data;
+          final publicEmail = _sanitizePublicGithubEmail(u['email']?.toString());
           candidates.add({
             'id': u['id'].toString(),
             'name': (u['name'] != null && u['name'].toString().trim().isNotEmpty)
                 ? u['name']
                 : u['login'],
             'username': u['login'],
+            'email': publicEmail ?? '',
             'bio': u['bio'] ?? 'Open source GitHub developer',
             'location': u['location'] ?? '',
             'public_repos': u['public_repos'] ?? 0,
@@ -180,14 +182,19 @@ Each object MUST follow this exact schema:
       rawText = rawText.replaceAll(RegExp(r'^```(json)?\n?'), '').replaceAll(RegExp(r'\n?```$'), '').trim();
 
       final List<dynamic> rankedList = jsonDecode(rawText);
+      final candidateById = {
+        for (final c in candidates) c['id'].toString(): c,
+      };
       return rankedList.asMap().entries.map((entry) {
         final idx = entry.key;
         final json = entry.value;
         final map = Map<String, dynamic>.from(json);
-        // Never allow AI response to inject non-HTTPS URLs or arbitrary email PII
-        map['email'] = '';
+        final matchedCandidate = candidateById[map['id']?.toString()] ??
+            (idx < candidates.length ? candidates[idx] : null);
+        // Never allow AI response to invent emails or inject non-HTTPS URLs; preserve verified GitHub email only
+        map['email'] = matchedCandidate?['email'] ?? '';
         if (!SecurityValidator.isValidSafeHttpsUrl(map['githubUrl']?.toString())) {
-          map['githubUrl'] = candidates[idx < candidates.length ? idx : 0]['githubUrl'];
+          map['githubUrl'] = matchedCandidate?['githubUrl'] ?? '';
         }
         if (!SecurityValidator.isValidSafeHttpsUrl(map['avatarUrl']?.toString())) {
           map['avatarUrl'] = null;
@@ -254,7 +261,7 @@ Each object MUST follow this exact schema:
       return DeveloperModel(
         id: c['id'] ?? 'gh_${c['username']}',
         name: c['name'] ?? c['username'] ?? 'GitHub Developer',
-        email: '',
+        email: (c['email'] ?? '').toString(),
         role: '${project.developmentTrack} Developer',
         developmentTrack: project.developmentTrack,
         experience: project.experienceLevel,
@@ -267,6 +274,74 @@ Each object MUST follow this exact schema:
         country: devCountry,
       );
     }).toList();
+  }
+
+  String? _sanitizePublicGithubEmail(String? rawEmail) {
+    final trimmed = rawEmail?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    if (trimmed.toLowerCase().endsWith('noreply.github.com')) return null;
+    if (!SecurityValidator.isValidEmail(trimmed)) return null;
+    return trimmed;
+  }
+
+  /// Extracts a GitHub username from a profile URL like `https://github.com/octocat`.
+  static String? extractGithubUsername(String? githubUrl) {
+    final uri = SecurityValidator.normalizeAndValidateExternalUrl(
+      githubUrl,
+      allowedHosts: {'github.com'},
+    );
+    if (uri == null || uri.pathSegments.isEmpty) return null;
+    final username = uri.pathSegments.first.trim();
+    if (username.isEmpty || !RegExp(r'^[a-zA-Z0-9-]+$').hasMatch(username)) {
+      return null;
+    }
+    return username;
+  }
+
+  /// Resolves a developer's public email from their GitHub profile or recent public events.
+  Future<String?> fetchDeveloperGithubEmail(
+    String githubUrl, {
+    String? fallbackEmail,
+  }) async {
+    final existing = _sanitizePublicGithubEmail(fallbackEmail);
+    if (existing != null) return existing;
+
+    final username = extractGithubUsername(githubUrl);
+    if (username == null) return null;
+
+    try {
+      final userRes = await _dio.get(
+        'https://api.github.com/users/$username',
+        options: Options(headers: {'Accept': 'application/vnd.github.v3+json'}),
+      );
+      final profileEmail = _sanitizePublicGithubEmail(userRes.data['email']?.toString());
+      if (profileEmail != null) return profileEmail;
+
+      // Fallback: check recent public PushEvents for a public commit author email
+      final eventsRes = await _dio.get(
+        'https://api.github.com/users/$username/events/public',
+        queryParameters: {'per_page': 10},
+        options: Options(headers: {'Accept': 'application/vnd.github.v3+json'}),
+      );
+      final List<dynamic> events = eventsRes.data is List ? eventsRes.data : const [];
+      for (final event in events) {
+        if (event is! Map || event['type'] != 'PushEvent') continue;
+        final payload = event['payload'];
+        if (payload is! Map) continue;
+        final commits = payload['commits'];
+        if (commits is! List) continue;
+        for (final commit in commits) {
+          if (commit is! Map) continue;
+          final author = commit['author'];
+          if (author is! Map) continue;
+          final commitEmail = _sanitizePublicGithubEmail(author['email']?.toString());
+          if (commitEmail != null) return commitEmail;
+        }
+      }
+    } catch (e) {
+      debugPrint("GitHub email lookup failed for $username");
+    }
+    return null;
   }
 
   static const Set<String> _searchStopWords = {

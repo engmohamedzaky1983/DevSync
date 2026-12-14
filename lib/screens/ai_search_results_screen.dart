@@ -6,6 +6,8 @@ import '../cubits/search_cubit.dart';
 import '../models/developer_model.dart';
 import '../models/project_model.dart';
 import '../models/collaboration_request_model.dart';
+import '../services/ai_search_service.dart';
+import '../services/email_service.dart';
 import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
 import '../utils/security_validator.dart';
@@ -26,6 +28,8 @@ class AiSearchResultsScreen extends StatefulWidget {
 
 class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final AiSearchService _aiSearchService = AiSearchService();
+  final EmailService _emailService = EmailService();
   List<DeveloperModel> _firestoreDevelopers = [];
   bool _isLoadingFirestore = false;
   final Set<String> _sentRequests = {};
@@ -390,10 +394,13 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     }
 
     final targetProject = activeProject ?? widget.project;
+    final projectTitle = targetProject?.projectName ?? 'Open-Source Collaboration';
     final senderName = (currentUser.displayName != null &&
             currentUser.displayName!.trim().isNotEmpty)
         ? currentUser.displayName!.trim()
         : 'Developer';
+    final collabMessage =
+        'I would like to collaborate on $projectTitle!';
 
     try {
       final request = CollaborationRequestModel(
@@ -403,10 +410,9 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
         senderAvatarUrl: currentUser.photoURL,
         receiverId: developer.id,
         projectId: targetProject?.id ?? '',
-        projectName: targetProject?.projectName ?? 'Open-Source Collaboration',
+        projectName: projectTitle,
         status: 'pending',
-        lastMessage:
-            'I would like to collaborate on ${targetProject?.projectName ?? "this project"}!',
+        lastMessage: collabMessage,
         timestamp: DateTime.now(),
       );
 
@@ -415,19 +421,81 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
       // Trigger FCM / Local Notification alert
       await NotificationService().showLocalNotification(
         title: 'Collaboration Request Sent! 🚀',
-        body: 'Sent request to ${developer.name} for ${targetProject?.projectName ?? "project"}.',
+        body: 'Sent request to ${developer.name} for $projectTitle.',
       );
+
+      // Resolve developer's public email from GitHub and launch email with CC copy
+      final devEmail = await _aiSearchService.fetchDeveloperGithubEmail(
+        developer.githubUrl,
+        fallbackEmail: developer.email,
+      );
+
+      final emailBody =
+          'Hi ${developer.name},\n\n'
+          'I found your profile on DevSync (${developer.githubUrl}) and would like to invite you to collaborate on "$projectTitle".\n'
+          '${targetProject != null && targetProject.description.isNotEmpty ? "\nProject Description:\n${targetProject.description}\n" : ""}'
+          '\nBest regards,\n$senderName';
+
+      bool emailLaunched = false;
+      if (devEmail != null) {
+        emailLaunched = await _emailService.launchCollaborationEmail(
+          toEmail: devEmail,
+          ccEmail: EmailService.defaultCopyEmail,
+          developerName: developer.name,
+          projectName: projectTitle,
+          senderName: senderName,
+          message: emailBody,
+        );
+      }
 
       if (mounted) {
         setState(() {
           _sentRequests.add(developer.id);
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Collaboration request sent to ${developer.name}!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+
+        if (devEmail != null && emailLaunched) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Request saved & email draft opened for $devEmail (CC: ${EmailService.defaultCopyEmail}).',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } else if (devEmail != null && !emailLaunched) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Request saved! No email app available to send to $devEmail.',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Request saved in DevSync! ${developer.name} has no public email on GitHub.',
+              ),
+              backgroundColor: Colors.orange,
+              action: SnackBarAction(
+                label: 'Send Copy to Me',
+                textColor: Colors.white,
+                onPressed: () {
+                  _emailService.launchCollaborationEmail(
+                    toEmail: EmailService.defaultCopyEmail,
+                    ccEmail: '',
+                    developerName: developer.name,
+                    projectName: projectTitle,
+                    senderName: senderName,
+                    message:
+                        'Developer: ${developer.name}\nGitHub: ${developer.githubUrl}\n\n$emailBody',
+                  );
+                },
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
