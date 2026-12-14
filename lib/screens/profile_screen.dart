@@ -4,10 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/auth_cubit.dart';
 import '../models/developer_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/security_validator.dart';
 import 'ai_search_results_screen.dart';
 import 'intro_screen.dart';
 import 'messages_screen.dart';
 import 'project_form_screen.dart';
+import 'similar_projects_screen.dart' hide GitHubLogoPainter;
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -63,12 +65,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadUserProfile() async {
     final user = FirebaseAuth.instance.currentUser;
 
-    _nameController.text = user?.displayName ?? 'Alex Johnson';
-    _emailController.text = user?.email ?? 'alex.johnson@example.com';
-    _githubController.text = 'github.com/alexjohnson';
-    _portfolioController.text = 'https://alex.dev';
-    _linkedinController.text = 'linkedin.com/in/alexjohnson';
-    _websiteController.text = 'https://alex.dev';
+    _nameController.text = user?.displayName ?? '';
+    _emailController.text = user?.email ?? '';
+    _githubController.text = '';
+    _portfolioController.text = '';
+    _linkedinController.text = '';
+    _websiteController.text = '';
 
     if (user == null) {
       if (mounted) setState(() => _isLoading = false);
@@ -115,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
       }
     } catch (e) {
-      debugPrint("Error loading profile from Firestore: $e");
+      debugPrint("Error loading profile from Firestore");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -129,8 +131,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile saved locally!'),
-            backgroundColor: Color(0xFF0066FF),
+            content: Text('Please sign in to save your profile.'),
+            backgroundColor: Colors.orange,
           ),
         );
       }
@@ -143,20 +145,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final projectsCount =
           int.tryParse(_projectsWorkedOn.replaceAll(RegExp(r'[^0-9]'), '')) ?? 12;
 
+      final safeGithub = SecurityValidator.normalizeAndValidateExternalUrl(
+        _githubController.text,
+        allowedHosts: {'github.com'},
+      );
+      final safePortfolio = SecurityValidator.normalizeAndValidateExternalUrl(
+        _portfolioController.text,
+      );
+      final safeLinkedin = SecurityValidator.normalizeAndValidateExternalUrl(
+        _linkedinController.text,
+        allowedHosts: {'linkedin.com'},
+      );
+
       final updatedProfile = DeveloperModel(
         id: user.uid,
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
+        name: SecurityValidator.sanitizeText(
+          user.displayName ?? _nameController.text,
+          maxLength: 100,
+        ),
+        email: (user.email ?? _emailController.text).trim(),
         role: 'Developer',
         developmentTrack: _selectedTrack,
         experience: _experience,
         projectsWorkedOn: projectsCount,
-        githubUrl: _githubController.text.trim(),
-        portfolioUrl: _portfolioController.text.trim(),
-        linkedinUrl: _linkedinController.text.trim(),
+        githubUrl: safeGithub?.toString() ?? '',
+        portfolioUrl: safePortfolio?.toString(),
+        linkedinUrl: safeLinkedin?.toString(),
         avatarUrl: user.photoURL,
-        skills: List<String>.from(_skills),
-        isVerified: true,
+        skills: SecurityValidator.sanitizeSkillList(_skills),
+        isVerified: false,
         country: _selectedCountry,
       );
 
@@ -173,8 +190,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save profile: $e'),
+          const SnackBar(
+            content: Text('Failed to save profile. Please verify your inputs and try again.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -200,6 +217,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         MaterialPageRoute(builder: (_) => const AiSearchResultsScreen()),
       );
     } else if (index == 3) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SimilarProjectsScreen()),
+      );
+    } else if (index == 4) {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const MessagesScreen()),
@@ -402,7 +424,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   Text(
                                     _nameController.text.isNotEmpty
                                         ? _nameController.text
-                                        : 'Alex Johnson',
+                                        : 'Developer',
                                     style: const TextStyle(
                                       fontSize: 19,
                                       fontWeight: FontWeight.bold,
@@ -413,7 +435,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   Text(
                                     _emailController.text.isNotEmpty
                                         ? _emailController.text
-                                        : 'alex.johnson@example.com',
+                                        : 'Sign in to sync profile',
                                     style: const TextStyle(
                                       fontSize: 13,
                                       color: Color(0xFF475569),
@@ -702,6 +724,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         TextFormField(
                           controller: _githubController,
+                          validator: (v) => SecurityValidator.validateOptionalProfileUrl(
+                            v,
+                            fieldName: 'GitHub URL',
+                            allowedHosts: {'github.com'},
+                          ),
                           style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -726,7 +753,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               borderRadius: BorderRadius.circular(12),
                               borderSide: const BorderSide(color: Color(0xFF0066FF)),
                             ),
-                            hintText: 'e.g. github.com/username',
+                            hintText: 'e.g. https://github.com/username',
                           ),
                         ),
                       ],
@@ -738,6 +765,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         TextFormField(
                           controller: _portfolioController,
+                          validator: (v) => SecurityValidator.validateOptionalProfileUrl(
+                            v,
+                            fieldName: 'Portfolio URL',
+                          ),
                           style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             labelText: 'Portfolio',
@@ -756,12 +787,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               borderRadius: BorderRadius.circular(12),
                               borderSide: const BorderSide(color: Color(0xFF0066FF)),
                             ),
-                            hintText: 'https://alex.dev',
+                            hintText: 'https://your-portfolio.dev',
                           ),
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _linkedinController,
+                          validator: (v) => SecurityValidator.validateOptionalProfileUrl(
+                            v,
+                            fieldName: 'LinkedIn URL',
+                            allowedHosts: {'linkedin.com'},
+                          ),
                           style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             labelText: 'LinkedIn',
@@ -783,12 +819,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               borderRadius: BorderRadius.circular(12),
                               borderSide: const BorderSide(color: Color(0xFF0066FF)),
                             ),
-                            hintText: 'linkedin.com/in/username',
+                            hintText: 'https://linkedin.com/in/username',
                           ),
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _websiteController,
+                          validator: (v) => SecurityValidator.validateOptionalProfileUrl(
+                            v,
+                            fieldName: 'Website URL',
+                          ),
                           style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             labelText: 'Website',
@@ -807,7 +847,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               borderRadius: BorderRadius.circular(12),
                               borderSide: const BorderSide(color: Color(0xFF0066FF)),
                             ),
-                            hintText: 'https://alex.dev',
+                            hintText: 'https://your-site.dev',
                           ),
                         ),
                       ],
@@ -879,8 +919,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: 'Projects',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.search),
-              label: 'AI Search',
+              icon: Icon(Icons.group_outlined),
+              activeIcon: Icon(Icons.group),
+              label: 'Co. Developers',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.travel_explore),
+              activeIcon: Icon(Icons.travel_explore),
+              label: 'Similar Projects',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline),

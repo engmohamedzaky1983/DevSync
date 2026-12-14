@@ -8,9 +8,11 @@ import '../models/project_model.dart';
 import '../models/collaboration_request_model.dart';
 import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
+import '../utils/security_validator.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart';
 import 'project_form_screen.dart';
+import 'similar_projects_screen.dart';
 
 class AiSearchResultsScreen extends StatefulWidget {
   final ProjectModel? project;
@@ -44,8 +46,13 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
         MaterialPageRoute(builder: (_) => const ProjectFormScreen()),
       );
     } else if (index == 2) {
-      // Already on AI Search screen
+      // Already on Co. Developers screen
     } else if (index == 3) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SimilarProjectsScreen()),
+      );
+    } else if (index == 4) {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const MessagesScreen()),
@@ -91,8 +98,18 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
   }
 
   Future<void> _launchGithubUrl(String urlString) async {
-    if (urlString.isEmpty) return;
-    final Uri uri = Uri.parse(urlString);
+    final uri = SecurityValidator.normalizeAndValidateExternalUrl(
+      urlString,
+      allowedHosts: {'github.com'},
+    );
+    if (uri == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid or unsafe GitHub URL')),
+        );
+      }
+      return;
+    }
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -102,7 +119,7 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open $urlString: $e')),
+          const SnackBar(content: Text('Could not open GitHub profile.')),
         );
       }
     }
@@ -348,15 +365,41 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
 
   Future<void> _sendRequest(DeveloperModel developer, {ProjectModel? activeProject}) async {
     final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return;
+    if (currentUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please sign in to send collaboration requests.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (developer.id == currentUser.uid) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You cannot send a collaboration request to yourself.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
 
     final targetProject = activeProject ?? widget.project;
+    final senderName = (currentUser.displayName != null &&
+            currentUser.displayName!.trim().isNotEmpty)
+        ? currentUser.displayName!.trim()
+        : 'Developer';
 
     try {
       final request = CollaborationRequestModel(
         id: '',
         senderId: currentUser.uid,
-        senderName: currentUser.displayName ?? 'Developer',
+        senderName: senderName,
         senderAvatarUrl: currentUser.photoURL,
         receiverId: developer.id,
         projectId: targetProject?.id ?? '',
@@ -389,7 +432,10 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send request: $e'), backgroundColor: Colors.red),
+          const SnackBar(
+            content: Text('Failed to send collaboration request.'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -926,11 +972,25 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        title: const Text('AI Matching Results'),
+        title: const Text('Co. Developers'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.travel_explore, color: Color(0xFF0066FF)),
+            tooltip: 'Similar Market Projects',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SimilarProjectsScreen(
+                    project: widget.project,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.mark_email_unread_outlined),
             tooltip: 'View Requests',
@@ -1027,8 +1087,14 @@ class _AiSearchResultsScreenState extends State<AiSearchResultsScreen> {
               label: 'Projects',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.search),
-              label: 'AI Search',
+              icon: Icon(Icons.group_outlined),
+              activeIcon: Icon(Icons.group),
+              label: 'Co. Developers',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.travel_explore),
+              activeIcon: Icon(Icons.travel_explore),
+              label: 'Similar Projects',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline),

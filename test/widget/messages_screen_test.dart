@@ -25,8 +25,14 @@ void main() {
     // Verify header title
     expect(find.text('Messages & Requests'), findsOneWidget);
 
-    // Verify filter pills
-    expect(find.text('Received'), findsOneWidget);
-    expect(find.text('Sent'), findsOneWidget);
+    // Verify filter pills and tab order: Sent appears before Received
+    final sentFinder = find.text('Sent');
+    final receivedFinder = find.text('Received');
+    expect(sentFinder, findsOneWidget);
+    expect(receivedFinder, findsOneWidget);
+
+    final sentX = tester.getTopLeft(sentFinder).dx;
+    final receivedX = tester.getTopLeft(receivedFinder).dx;
+    expect(sentX, lessThan(receivedX));
   });
 }

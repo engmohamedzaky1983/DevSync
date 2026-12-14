@@ -6,6 +6,7 @@ import '../services/firestore_service.dart';
 import 'ai_search_results_screen.dart';
 import 'profile_screen.dart';
 import 'project_form_screen.dart';
+import 'similar_projects_screen.dart' hide GitHubLogoPainter;
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -16,8 +17,8 @@ class MessagesScreen extends StatefulWidget {
 
 class _MessagesScreenState extends State<MessagesScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  int _selectedTabIndex = 0; // 0: Received, 1: Sent
-  final int _selectedNavIndex = 3;
+  int _selectedTabIndex = 0; // 0: Sent, 1: Received
+  final int _selectedNavIndex = 4;
 
   void _onItemTapped(int index) {
     if (index == _selectedNavIndex) return;
@@ -38,6 +39,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
         MaterialPageRoute(builder: (_) => const AiSearchResultsScreen()),
       );
     } else if (index == 3) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SimilarProjectsScreen()),
+      );
+    } else if (index == 4) {
       // Already on Messages Screen
     }
   }
@@ -158,7 +164,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _buildTabPills() {
-    final tabs = ['Received', 'Sent'];
+    final tabs = ['Sent', 'Received'];
 
     return Container(
       height: 44,
@@ -212,9 +218,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Widget _buildTabContent(String userId) {
     if (_selectedTabIndex == 0) {
-      return _buildReceivedTab(userId, key: const ValueKey('received_tab'));
-    } else {
       return _buildSentTab(userId, key: const ValueKey('sent_tab'));
+    } else {
+      return _buildReceivedTab(userId, key: const ValueKey('received_tab'));
     }
   }
 
@@ -289,7 +295,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           return _buildEmptyState(
             icon: Icons.send_outlined,
             title: 'No Sent Requests Yet',
-            subtitle: 'Search developers on the AI Search tab and send collaboration requests to see them here live.',
+            subtitle: 'Search developers on the Co. Developers tab and send collaboration requests to see them here live.',
           );
         }
 
@@ -419,11 +425,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    onPressed: () {
-                      _firestoreService.updateRequestStatus(req.id, 'accepted');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Accepted request from ${req.senderName}')),
-                      );
+                    onPressed: () async {
+                      try {
+                        await _firestoreService.updateRequestStatus(req.id, 'accepted');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Accepted request from ${req.senderName}')),
+                          );
+                        }
+                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Failed to update request status.'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
                     },
                     child: const Text(
                       'View Request',
@@ -445,11 +464,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    onPressed: () {
-                      _firestoreService.updateRequestStatus(req.id, 'declined');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Declined request from ${req.senderName}')),
-                      );
+                    onPressed: () async {
+                      try {
+                        await _firestoreService.updateRequestStatus(req.id, 'declined');
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Declined request from ${req.senderName}')),
+                          );
+                        }
+                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Failed to update request status.'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
                     },
                     child: const Text(
                       'Decline',
@@ -657,8 +689,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
             label: 'Projects',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.search),
-            label: 'AI Search',
+            icon: Icon(Icons.group_outlined),
+            activeIcon: Icon(Icons.group),
+            label: 'Co. Developers',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.travel_explore),
+            activeIcon: Icon(Icons.travel_explore),
+            label: 'Similar Projects',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.chat_bubble_outline),

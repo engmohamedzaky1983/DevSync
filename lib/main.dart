@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'cubits/auth_cubit.dart';
 import 'cubits/search_cubit.dart';
+import 'cubits/similar_projects_cubit.dart';
 import 'firebase_options.dart';
 import 'screens/intro_screen.dart';
 import 'services/notification_service.dart';
@@ -45,6 +46,7 @@ class DevSyncApp extends StatelessWidget {
       providers: [
         BlocProvider(create: (_) => AuthCubit()),
         BlocProvider(create: (_) => SearchCubit()),
+        BlocProvider(create: (_) => SimilarProjectsCubit()),
       ],
       child: MaterialApp(
         title: 'DevSync',

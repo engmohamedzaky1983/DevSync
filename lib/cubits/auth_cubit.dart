@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:equatable/equatable.dart';
 import '../models/developer_model.dart';
 import '../services/firestore_service.dart';
+import '../services/notification_service.dart';
+import '../utils/security_validator.dart';
 
 abstract class AuthState extends Equatable {
   const AuthState();
@@ -85,39 +88,58 @@ class AuthCubit extends Cubit<AuthState> {
             await _firestoreService.saveDeveloperProfile(
               DeveloperModel(
                 id: user.uid,
-                name: user.displayName ?? 'Developer',
+                name: (user.displayName != null && user.displayName!.trim().isNotEmpty)
+                    ? user.displayName!.trim()
+                    : 'Developer',
                 email: user.email ?? '',
                 githubUrl: '',
                 avatarUrl: user.photoURL,
+                isVerified: false,
               ),
             );
           }
+          await NotificationService().saveDeviceToken(user.uid);
         } catch (e) {
-          debugPrint("Firestore profile sync warning: $e");
+          debugPrint("Firestore profile sync warning");
         }
         emit(Authenticated(user));
       } else {
         emit(const Unauthenticated());
       }
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(SecurityValidator.mapAuthError(e)));
     }
   }
 
   Future<void> signInWithEmail(String email, String password) async {
+    final emailError = SecurityValidator.validateEmail(email);
+    if (emailError != null) {
+      emit(AuthError(emailError));
+      return;
+    }
+    final passwordError = SecurityValidator.validatePassword(password);
+    if (passwordError != null) {
+      emit(AuthError(passwordError));
+      return;
+    }
+
     try {
       emit(const AuthLoading());
       final credential = await _auth.signInWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
-      if (credential.user != null) {
-        emit(Authenticated(credential.user!));
+      final user = credential.user;
+      if (user != null) {
+        try {
+          await NotificationService().saveDeviceToken(user.uid);
+        } catch (_) {}
+        emit(Authenticated(user));
+      } else {
+        emit(const Unauthenticated());
       }
-    } on FirebaseAuthException catch (e) {
-      emit(AuthError(e.message ?? 'Authentication failed'));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(SecurityValidator.mapAuthError(e)));
     }
   }
 
@@ -126,6 +148,22 @@ class AuthCubit extends Cubit<AuthState> {
     required String password,
     required String name,
   }) async {
+    final nameError = SecurityValidator.validateName(name);
+    if (nameError != null) {
+      emit(AuthError(nameError));
+      return;
+    }
+    final emailError = SecurityValidator.validateEmail(email);
+    if (emailError != null) {
+      emit(AuthError(emailError));
+      return;
+    }
+    final passwordError = SecurityValidator.validatePassword(password, isSignUp: true);
+    if (passwordError != null) {
+      emit(AuthError(passwordError));
+      return;
+    }
+
     try {
       emit(const AuthLoading());
       final credential = await _auth.createUserWithEmailAndPassword(
@@ -134,29 +172,46 @@ class AuthCubit extends Cubit<AuthState> {
       );
       final user = credential.user;
       if (user != null) {
-        await user.updateDisplayName(name);
+        final safeName = SecurityValidator.sanitizeText(name, maxLength: 100);
+        await user.updateDisplayName(safeName);
+        try {
+          if (!user.emailVerified) {
+            await user.sendEmailVerification();
+          }
+        } catch (_) {}
         try {
           await _firestoreService.saveDeveloperProfile(
             DeveloperModel(
               id: user.uid,
-              name: name.trim(),
+              name: safeName,
               email: email.trim(),
               githubUrl: '',
+              isVerified: false,
             ),
           );
+          await NotificationService().saveDeviceToken(user.uid);
         } catch (e) {
-          debugPrint("Firestore registration warning: $e");
+          debugPrint("Firestore registration warning");
         }
         emit(Authenticated(user));
+      } else {
+        emit(const Unauthenticated());
       }
-    } on FirebaseAuthException catch (e) {
-      emit(AuthError(e.message ?? 'Registration failed'));
     } catch (e) {
-      emit(AuthError(e.toString()));
+      emit(AuthError(SecurityValidator.mapAuthError(e)));
     }
   }
 
   Future<void> signOut() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({
+          'fcmToken': null,
+          'lastTokenUpdate': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
     await _auth.signOut();
     try {
       await _googleSignIn.signOut();

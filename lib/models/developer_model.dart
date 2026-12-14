@@ -62,7 +62,7 @@ class DeveloperModel extends Equatable {
     );
   }
 
-  // Convert to Map for saving to Firestore
+  // Convert to Map for saving to private user document (users/{uid})
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -79,6 +79,27 @@ class DeveloperModel extends Equatable {
       'skills': skills,
       'availability': availability,
       'fcmToken': fcmToken,
+      'isVerified': isVerified,
+      'country': country,
+    };
+  }
+
+  /// Non-PII public representation for the developer directory (users_public/{uid}).
+  /// Excludes sensitive fields such as email and fcmToken.
+  Map<String, dynamic> toPublicMap() {
+    return {
+      'id': id,
+      'name': name,
+      'role': role,
+      'developmentTrack': developmentTrack,
+      'experience': experience,
+      'projectsWorkedOn': projectsWorkedOn,
+      'githubUrl': githubUrl,
+      'portfolioUrl': portfolioUrl,
+      'linkedinUrl': linkedinUrl,
+      'avatarUrl': avatarUrl,
+      'skills': skills,
+      'availability': availability,
       'isVerified': isVerified,
       'country': country,
     };

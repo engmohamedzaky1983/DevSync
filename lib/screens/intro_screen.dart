@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/auth_cubit.dart';
+import '../utils/security_validator.dart';
 import 'profile_screen.dart';
 
 class IntroScreen extends StatefulWidget {
@@ -70,6 +71,7 @@ class _IntroScreenState extends State<IntroScreen>
   }
 
   void _showEmailAuthDialog(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -86,89 +88,98 @@ class _IntroScreenState extends State<IntroScreen>
                 top: 24,
                 bottom: MediaQuery.of(context).viewInsets.bottom + 24,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    _isLogin ? 'Sign In with Email' : 'Create an Account',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  if (!_isLogin) ...[
-                    TextField(
-                      controller: _nameController,
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      _isLogin ? 'Sign In with Email' : 'Create an Account',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    if (!_isLogin) ...[
+                      TextFormField(
+                        controller: _nameController,
+                        validator: (v) => SecurityValidator.validateName(v, label: 'Full Name'),
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name',
+                          prefixIcon: Icon(Icons.person_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: SecurityValidator.validateEmail,
                       decoration: const InputDecoration(
-                        labelText: 'Full Name',
-                        prefixIcon: Icon(Icons.person_outline),
+                        labelText: 'Email Address',
+                        prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
-                  ],
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      validator: (v) => SecurityValidator.validatePassword(
+                        v,
+                        isSignUp: !_isLogin,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: Icon(Icons.lock_outline),
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0066FF),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () {
-                      final email = _emailController.text.trim();
-                      final password = _passwordController.text.trim();
-                      if (email.isEmpty || password.isEmpty) return;
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0066FF),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () {
+                        if (!(formKey.currentState?.validate() ?? false)) return;
+                        final email = _emailController.text.trim();
+                        final password = _passwordController.text;
 
-                      Navigator.pop(ctx);
-                      if (_isLogin) {
-                        context.read<AuthCubit>().signInWithEmail(email, password);
-                      } else {
-                        final name = _nameController.text.trim();
-                        context.read<AuthCubit>().registerWithEmail(
-                              email: email,
-                              password: password,
-                              name: name.isEmpty ? email.split('@').first : name,
-                            );
-                      }
-                    },
-                    child: Text(
-                      _isLogin ? 'Sign In' : 'Sign Up',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                        Navigator.pop(ctx);
+                        if (_isLogin) {
+                          context.read<AuthCubit>().signInWithEmail(email, password);
+                        } else {
+                          final name = _nameController.text.trim();
+                          context.read<AuthCubit>().registerWithEmail(
+                                email: email,
+                                password: password,
+                                name: name,
+                              );
+                        }
+                      },
+                      child: Text(
+                        _isLogin ? 'Sign In' : 'Sign Up',
+                        style: const TextStyle(color: Colors.white, fontSize: 16),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () {
-                      setModalState(() {
-                        _isLogin = !_isLogin;
-                      });
-                    },
-                    child: Text(
-                      _isLogin
-                          ? "Don't have an account? Sign Up"
-                          : 'Already have an account? Sign In',
-                      style: const TextStyle(color: Color(0xFF0066FF)),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        setModalState(() {
+                          _isLogin = !_isLogin;
+                        });
+                      },
+                      child: Text(
+                        _isLogin
+                            ? "Don't have an account? Sign Up"
+                            : 'Already have an account? Sign In',
+                        style: const TextStyle(color: Color(0xFF0066FF)),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

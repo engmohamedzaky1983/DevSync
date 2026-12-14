@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/project_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/security_validator.dart';
 import 'ai_search_results_screen.dart';
 import 'messages_screen.dart';
 import 'profile_screen.dart';
+import 'similar_projects_screen.dart';
 
 class ProjectFormScreen extends StatefulWidget {
   const ProjectFormScreen({super.key});
@@ -55,35 +57,49 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final user = FirebaseAuth.instance.currentUser;
-    final userId = user?.uid ?? 'guest_user';
+    if (user == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please sign in to create and save a project.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
 
     setState(() => _isSubmitting = true);
 
     try {
       final project = ProjectModel(
         id: '',
-        ownerId: userId,
-        projectName: _nameController.text.trim(),
-        description: _descriptionController.text.trim(),
+        ownerId: user.uid,
+        projectName: SecurityValidator.sanitizeText(
+          _nameController.text,
+          maxLength: 120,
+        ),
+        description: SecurityValidator.sanitizeText(
+          _descriptionController.text,
+          maxLength: 2000,
+          allowNewlines: true,
+        ),
         developmentTrack: _selectedTrack,
-        languagesAndTools: List.from(_languagesAndTools),
-        frameworksAndPlatforms: List.from(_frameworksAndPlatforms),
+        languagesAndTools: SecurityValidator.sanitizeSkillList(_languagesAndTools),
+        frameworksAndPlatforms: SecurityValidator.sanitizeSkillList(_frameworksAndPlatforms),
         projectSize: _projectSize,
         dailyHours: _dailyHours,
         projectDuration: _projectDuration,
-        requiredDevelopers: _requiredDevelopers,
+        requiredDevelopers: _requiredDevelopers.clamp(1, 50),
         experienceLevel: _experienceLevel,
         availability: _availability,
         createdAt: DateTime.now(),
       );
 
-      String generatedId = '';
-      if (user != null) {
-        generatedId = await _firestoreService.createProject(project);
-      }
+      final generatedId = await _firestoreService.createProject(project);
 
       final projectWithId = ProjectModel(
-        id: generatedId.isNotEmpty ? generatedId : 'demo_project',
+        id: generatedId,
         ownerId: project.ownerId,
         projectName: project.projectName,
         description: project.description,
@@ -109,20 +125,11 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
           ),
         );
       }
-
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AiSearchResultsScreen(project: projectWithId),
-          ),
-        );
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save project: $e'),
+          const SnackBar(
+            content: Text('Failed to save project. Please try again.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -130,6 +137,34 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  void _openSimilarProjectsScreen() {
+    final project = ProjectModel(
+      id: 'demo_project',
+      ownerId: FirebaseAuth.instance.currentUser?.uid ?? 'guest_user',
+      projectName: _nameController.text.trim(),
+      description: _descriptionController.text.trim(),
+      developmentTrack: _selectedTrack,
+      languagesAndTools: List.from(_languagesAndTools),
+      frameworksAndPlatforms: List.from(_frameworksAndPlatforms),
+      projectSize: _projectSize,
+      dailyHours: _dailyHours,
+      projectDuration: _projectDuration,
+      requiredDevelopers: _requiredDevelopers,
+      experienceLevel: _experienceLevel,
+      availability: _availability,
+      createdAt: DateTime.now(),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SimilarProjectsScreen(
+          project: project,
+        ),
+      ),
+    );
   }
 
   void _onItemTapped(int index) {
@@ -148,6 +183,11 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
         MaterialPageRoute(builder: (_) => const AiSearchResultsScreen()),
       );
     } else if (index == 3) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SimilarProjectsScreen()),
+      );
+    } else if (index == 4) {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const MessagesScreen()),
@@ -430,7 +470,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'New Project & Skills',
+          'Project & Required Skills',
           style: TextStyle(
             color: Color(0xFF0F172A),
             fontSize: 20,
@@ -452,9 +492,11 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                   _buildFieldLabel('Project Name', isRequired: true),
                   TextFormField(
                     controller: _nameController,
+                    maxLength: 120,
                     style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                     decoration: InputDecoration(
                       hintText: 'e.g. AI Code Review Assistant',
+                      counterText: '',
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       fillColor: const Color(0xFFFAFAFC),
                       filled: true,
@@ -471,17 +513,23 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                         borderSide: const BorderSide(color: Color(0xFF0066FF)),
                       ),
                     ),
-                    validator: (val) =>
-                        (val == null || val.trim().isEmpty) ? 'Please enter a project name' : null,
+                    validator: (val) {
+                      final trimmed = val?.trim() ?? '';
+                      if (trimmed.isEmpty) return 'Please enter a project name';
+                      if (trimmed.length > 120) return 'Project name must be 120 characters or less';
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 16),
                   _buildFieldLabel('Description', isRequired: true),
                   TextFormField(
                     controller: _descriptionController,
                     maxLines: 3,
+                    maxLength: 2000,
                     style: const TextStyle(fontSize: 15, color: Color(0xFF0F172A)),
                     decoration: InputDecoration(
                       hintText: 'Describe goals, scope, and target collaborators',
+                      counterText: '',
                       contentPadding: const EdgeInsets.all(16),
                       fillColor: const Color(0xFFFAFAFC),
                       filled: true,
@@ -498,8 +546,12 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                         borderSide: const BorderSide(color: Color(0xFF0066FF)),
                       ),
                     ),
-                    validator: (val) =>
-                        (val == null || val.trim().isEmpty) ? 'Please enter a description' : null,
+                    validator: (val) {
+                      final trimmed = val?.trim() ?? '';
+                      if (trimmed.isEmpty) return 'Please enter a description';
+                      if (trimmed.length > 2000) return 'Description must be 2000 characters or less';
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 16),
                   _buildFieldLabel('Development Track', isRequired: true),
@@ -855,7 +907,7 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
 
               const SizedBox(height: 12),
 
-              // CTA Action Button
+              // CTA Action Buttons
               SizedBox(
                 width: double.infinity,
                 height: 52,
@@ -885,6 +937,29 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
                           ),
                         ),
                   onPressed: _isSubmitting ? null : _submitProject,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0066FF),
+                    side: const BorderSide(color: Color(0xFF0066FF), width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.travel_explore, size: 20),
+                  label: const Text(
+                    'Explore Similar Market Projects (AI)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: _openSimilarProjectsScreen,
                 ),
               ),
               const SizedBox(height: 20),
@@ -919,8 +994,14 @@ class _ProjectFormScreenState extends State<ProjectFormScreen> {
               label: 'Projects',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.search),
-              label: 'AI Search',
+              icon: Icon(Icons.group_outlined),
+              activeIcon: Icon(Icons.group),
+              label: 'Co. Developers',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.travel_explore),
+              activeIcon: Icon(Icons.travel_explore),
+              label: 'Similar Projects',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline),

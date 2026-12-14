@@ -1,0 +1,335 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users/{userId} (Private user profile - owner-only PII)
+    // Document ID: Firebase Auth UID ({userId})
+    // Fields:
+    //   - id: string (required, immutable, == userId, 1..128 chars)
+    //   - name: string (required, 1..100 chars)
+    //   - email: string (required, <= 254 chars, empty or valid email format)
+    //   - role: string (required, allowed non-privileged developer role, 1..50 chars)
+    //   - developmentTrack: string (required, 1..60 chars)
+    //   - experience: string (required, 1..40 chars)
+    //   - projectsWorkedOn: int (required, 0..10000)
+    //   - githubUrl: string (required, <= 300 chars, empty or valid URL/host)
+    //   - portfolioUrl: string|null (optional, <= 300 chars)
+    //   - linkedinUrl: string|null (optional, <= 300 chars)
+    //   - avatarUrl: string|null (optional, <= 500 chars, https:// if non-empty)
+    //   - skills: list (required, <= 30 items)
+    //   - availability: string|null (optional, <= 50 chars)
+    //   - fcmToken: string|null (optional, <= 512 chars - private device token)
+    //   - lastTokenUpdate: timestamp|null (optional, server timestamp)
+    //   - isVerified: bool (required, false on create, immutable by client)
+    //   - country: string|null (optional, <= 80 chars)
+    //
+    // Collection: users_public/{userId} (Public directory - NO PII)
+    // Document ID: Firebase Auth UID ({userId})
+    // Fields: Same as users/{userId} EXCEPT email, fcmToken, lastTokenUpdate are forbidden.
+    //
+    // Collection: projects/{projectId}
+    // Document ID: Firestore auto-generated ID ({projectId})
+    // Fields:
+    //   - id: string (required, immutable, == projectId, 1..128 chars)
+    //   - ownerId: string (required, immutable, == request.auth.uid on create)
+    //   - projectName: string (required, 1..120 chars)
+    //   - description: string (required, 1..2000 chars)
+    //   - developmentTrack: string (required, 1..60 chars)
+    //   - languagesAndTools: list (required, <= 30 items)
+    //   - frameworksAndPlatforms: list (required, <= 30 items)
+    //   - projectSize: string (required, 1..30 chars)
+    //   - dailyHours: string (required, 1..30 chars)
+    //   - projectDuration: string (required, 1..30 chars)
+    //   - requiredDevelopers: int (required, 1..50)
+    //   - experienceLevel: string (required, 1..40 chars)
+    //   - availability: string (required, 1..40 chars)
+    //   - createdAt: string (required, immutable, ISO 8601 date string, <= 40 chars)
+    //
+    // Collection: requests/{requestId}
+    // Document ID: Firestore auto-generated ID ({requestId})
+    // Fields:
+    //   - id: string (required, immutable, == requestId, 1..128 chars)
+    //   - senderId: string (required, immutable, == request.auth.uid on create)
+    //   - senderName: string (required, immutable, 1..100 chars)
+    //   - senderAvatarUrl: string|null (optional, immutable, <= 500 chars)
+    //   - receiverId: string (required, immutable, 1..128 chars, != senderId)
+    //   - projectId: string (required, immutable, <= 128 chars)
+    //   - projectName: string (required, immutable, 1..120 chars)
+    //   - status: string (required, 'pending' on create; 'accepted' or 'declined' on update)
+    //   - lastMessage: string|null (optional, immutable, <= 500 chars)
+    //   - timestamp: string (required, immutable, ISO 8601 date string, <= 40 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             (email == '' || email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"));
+    }
+
+    function isValidHttpsUrlOrEmpty(val, maxLen) {
+      return val == null ||
+             (val is string && val.size() <= maxLen &&
+              (val == '' || val.matches("^https://[^\\s]+$")));
+    }
+
+    // Allows empty, https://, or clean domain/path like github.com/user (no javascript:/file:/http:)
+    function isValidProfileLinkOrEmpty(val, maxLen) {
+      return val == null ||
+             (val is string && val.size() <= maxLen &&
+              (val == '' ||
+               val.matches("^https://[^\\s]+$") ||
+               val.matches("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/[^\\s]*)?$")));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() <= 40 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z?$");
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list &&
+             listVal.size() <= maxSize &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 60));
+    }
+
+    function isAllowedUserRole(role) {
+      return role in [
+        'Developer',
+        'Full Stack Developer',
+        'Mobile Developer',
+        'AI / ML Developer',
+        'Backend Developer',
+        'Frontend Developer'
+      ];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidPrivateUser(data, userId) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'name', 'email', 'role', 'developmentTrack', 'experience',
+               'projectsWorkedOn', 'githubUrl', 'portfolioUrl', 'linkedinUrl',
+               'avatarUrl', 'skills', 'availability', 'fcmToken',
+               'lastTokenUpdate', 'isVerified', 'country'
+             ]) &&
+             hasRequiredFields(data, [
+               'id', 'name', 'email', 'role', 'developmentTrack', 'experience',
+               'projectsWorkedOn', 'githubUrl', 'skills', 'isVerified'
+             ]) &&
+             data.id == userId &&
+             isValidString(data.id, 1, 128) &&
+             isValidString(data.name, 1, 100) &&
+             isValidEmail(data.email) &&
+             isAllowedUserRole(data.role) &&
+             isValidString(data.developmentTrack, 1, 60) &&
+             isValidString(data.experience, 1, 40) &&
+             data.projectsWorkedOn is int &&
+             data.projectsWorkedOn >= 0 &&
+             data.projectsWorkedOn <= 10000 &&
+             isValidProfileLinkOrEmpty(data.githubUrl, 300) &&
+             (!('portfolioUrl' in data) || isValidProfileLinkOrEmpty(data.portfolioUrl, 300)) &&
+             (!('linkedinUrl' in data) || isValidProfileLinkOrEmpty(data.linkedinUrl, 300)) &&
+             (!('avatarUrl' in data) || isValidHttpsUrlOrEmpty(data.avatarUrl, 500)) &&
+             isValidList(data.skills, 30) &&
+             isValidOptionalString(data, 'availability', 50) &&
+             isValidOptionalString(data, 'fcmToken', 512) &&
+             (!('lastTokenUpdate' in data) || data.lastTokenUpdate == null || data.lastTokenUpdate is timestamp) &&
+             data.isVerified is bool &&
+             isValidOptionalString(data, 'country', 80);
+    }
+
+    function isValidPublicUser(data, userId) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'name', 'role', 'developmentTrack', 'experience',
+               'projectsWorkedOn', 'githubUrl', 'portfolioUrl', 'linkedinUrl',
+               'avatarUrl', 'skills', 'availability', 'isVerified', 'country'
+             ]) &&
+             hasRequiredFields(data, [
+               'id', 'name', 'role', 'developmentTrack', 'experience',
+               'projectsWorkedOn', 'githubUrl', 'skills', 'isVerified'
+             ]) &&
+             data.id == userId &&
+             isValidString(data.id, 1, 128) &&
+             isValidString(data.name, 1, 100) &&
+             isAllowedUserRole(data.role) &&
+             isValidString(data.developmentTrack, 1, 60) &&
+             isValidString(data.experience, 1, 40) &&
+             data.projectsWorkedOn is int &&
+             data.projectsWorkedOn >= 0 &&
+             data.projectsWorkedOn <= 10000 &&
+             isValidProfileLinkOrEmpty(data.githubUrl, 300) &&
+             (!('portfolioUrl' in data) || isValidProfileLinkOrEmpty(data.portfolioUrl, 300)) &&
+             (!('linkedinUrl' in data) || isValidProfileLinkOrEmpty(data.linkedinUrl, 300)) &&
+             (!('avatarUrl' in data) || isValidHttpsUrlOrEmpty(data.avatarUrl, 500)) &&
+             isValidList(data.skills, 30) &&
+             isValidOptionalString(data, 'availability', 50) &&
+             data.isVerified is bool &&
+             isValidOptionalString(data, 'country', 80);
+    }
+
+    function isValidProject(data, projectId) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'ownerId', 'projectName', 'description', 'developmentTrack',
+               'languagesAndTools', 'frameworksAndPlatforms', 'projectSize',
+               'dailyHours', 'projectDuration', 'requiredDevelopers',
+               'experienceLevel', 'availability', 'createdAt'
+             ]) &&
+             hasRequiredFields(data, [
+               'id', 'ownerId', 'projectName', 'description', 'developmentTrack',
+               'languagesAndTools', 'frameworksAndPlatforms', 'projectSize',
+               'dailyHours', 'projectDuration', 'requiredDevelopers',
+               'experienceLevel', 'availability', 'createdAt'
+             ]) &&
+             data.id == projectId &&
+             isValidString(data.id, 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.projectName, 1, 120) &&
+             isValidString(data.description, 1, 2000) &&
+             isValidString(data.developmentTrack, 1, 60) &&
+             isValidList(data.languagesAndTools, 30) &&
+             isValidList(data.frameworksAndPlatforms, 30) &&
+             isValidString(data.projectSize, 1, 30) &&
+             isValidString(data.dailyHours, 1, 30) &&
+             isValidString(data.projectDuration, 1, 30) &&
+             data.requiredDevelopers is int &&
+             data.requiredDevelopers >= 1 &&
+             data.requiredDevelopers <= 50 &&
+             isValidString(data.experienceLevel, 1, 40) &&
+             isValidString(data.availability, 1, 40) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidRequest(data, requestId) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'senderId', 'senderName', 'senderAvatarUrl',
+               'receiverId', 'projectId', 'projectName', 'status',
+               'lastMessage', 'timestamp'
+             ]) &&
+             hasRequiredFields(data, [
+               'id', 'senderId', 'senderName', 'receiverId',
+               'projectId', 'projectName', 'status', 'timestamp'
+             ]) &&
+             data.id == requestId &&
+             isValidString(data.id, 1, 128) &&
+             isValidString(data.senderId, 1, 128) &&
+             isValidString(data.senderName, 1, 100) &&
+             (!('senderAvatarUrl' in data) || isValidHttpsUrlOrEmpty(data.senderAvatarUrl, 500)) &&
+             isValidString(data.receiverId, 1, 128) &&
+             data.receiverId != data.senderId &&
+             data.projectId is string &&
+             data.projectId.size() <= 128 &&
+             isValidString(data.projectName, 1, 120) &&
+             data.status in ['pending', 'accepted', 'declined'] &&
+             isValidOptionalString(data, 'lastMessage', 500) &&
+             isValidDateString(data.timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private user profiles (contains PII email and private FCM token)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidPrivateUser(request.resource.data, userId) &&
+                       request.resource.data.isVerified == false;
+      allow update: if isOwner(userId) &&
+                       isValidPrivateUser(request.resource.data, userId) &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.isVerified == resource.data.isVerified;
+      allow delete: if isOwner(userId);
+    }
+
+    // Public developer directory (strictly non-PII fields only)
+    match /users_public/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) &&
+                       isValidPublicUser(request.resource.data, userId) &&
+                       request.resource.data.isVerified == false;
+      allow update: if isOwner(userId) &&
+                       isValidPublicUser(request.resource.data, userId) &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.isVerified == resource.data.isVerified;
+      allow delete: if isOwner(userId);
+    }
+
+    // User projects (owner-scoped)
+    match /projects/{projectId} {
+      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       isValidProject(request.resource.data, projectId);
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerId == request.auth.uid &&
+                       request.resource.data.ownerId == resource.data.ownerId &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       isValidProject(request.resource.data, projectId);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Collaboration requests (scoped strictly to sender and receiver)
+    match /requests/{requestId} {
+      allow read: if isAuthenticated() &&
+                     (resource.data.senderId == request.auth.uid ||
+                      resource.data.receiverId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+                       request.resource.data.senderId == request.auth.uid &&
+                       request.resource.data.status == 'pending' &&
+                       isValidRequest(request.resource.data, requestId);
+      allow update: if isAuthenticated() &&
+                       resource.data.receiverId == request.auth.uid &&
+                       resource.data.status == 'pending' &&
+                       request.resource.data.status in ['accepted', 'declined'] &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+                       isValidRequest(request.resource.data, requestId);
+      allow delete: if isAuthenticated() &&
+                       (resource.data.senderId == request.auth.uid ||
+                        resource.data.receiverId == request.auth.uid);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

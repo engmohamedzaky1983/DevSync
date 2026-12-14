@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -96,16 +97,25 @@ class NotificationService {
     }
   }
 
-  // Get current device FCM Token and save to user profile
+  // Get current device FCM Token and save to private user profile
   Future<String?> saveDeviceToken(String userId) async {
     try {
+      final currentUid = FirebaseAuth.instance.currentUser?.uid;
+      if (currentUid == null || currentUid != userId || userId.isEmpty) {
+        return null;
+      }
+
       String? token = await _fcm.getToken();
-      if (token != null && token.isNotEmpty && userId.isNotEmpty) {
-        await FirebaseFirestore.instance.collection('users').doc(userId).set({
-          'fcmToken': token,
-          'lastTokenUpdate': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-        debugPrint("FCM token saved for user $userId: $token");
+      if (token != null && token.isNotEmpty) {
+        final userDoc = FirebaseFirestore.instance.collection('users').doc(userId);
+        final snapshot = await userDoc.get();
+        if (snapshot.exists) {
+          await userDoc.update({
+            'fcmToken': token,
+            'lastTokenUpdate': FieldValue.serverTimestamp(),
+          });
+          debugPrint("FCM token updated for current user");
+        }
       }
       return token;
     } catch (e) {
